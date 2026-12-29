@@ -604,9 +604,10 @@ static int blocked_px(int x,int y){
  return 0;}
 static void draw_world(int t){
  int camx=ppx-112,camy=ppy-72;if(camx<0)camx=0;if(camy<0)camy=0;if(camx>240)camx=240;if(camy>160)camy=160;
- for(int ty=0;ty<20;ty++)for(int tx=0;tx<30;tx++){int sx=tx*16-camx,sy=ty*16-camy;
-  if(sx>-16&&sx<240&&sy>-16&&sy<160)drawtile_c(sx,sy,tileat(tx,ty),tx,ty);}
- if(mapid!=2&&mapid!=4)for(int i=0;i<3;i++){int cx=((t/2+i*130)%420)-90,cy=24+i*48;ellip(cx,cy,42,10,RGB(5,13,6));ellip(cx+24,cy+5,30,8,RGB(5,13,6));}
+ int tx0=camx/16,ty0=camy/16;if(tx0>0)tx0--;if(ty0>0)ty0--;
+ int tx1=tx0+17,ty1=ty0+12;if(tx1>30)tx1=30;if(ty1>20)ty1=20;
+ for(int ty=ty0;ty<ty1;ty++)for(int tx=tx0;tx<tx1;tx++)
+  drawtile_c(tx*16-camx,ty*16-camy,tileat(tx,ty),tx,ty);
  if(!mapid){ /* signs */
   text(5*16-camx+2,6*16-camy-8,"POSADA",RGB(31,28,16));text(22*16-camx+2,6*16-camy-8,"TIENDA",RGB(31,28,16));
   for(int i=0;i<4;i++)walker(npcpx[i]-camx,npcpy[i]-camy,NPCS[i].who,npcdir[i],t+i*7,1);}
@@ -674,7 +675,7 @@ static void explore(void){
   if(DOWN(K_U)){dy=-1;face=0;}else if(DOWN(K_D)){dy=1;face=1;}
   else if(DOWN(K_L)){dx=-1;face=2;}else if(DOWN(K_R)){dx=1;face=3;}
   if(dx||dy){moving=1;walkf++;
-   int nx=ppx+dx*2,ny=ppy+dy*2;
+   int nx=ppx+dx*3,ny=ppy+dy*3;
    if(!blocked_px(nx+8,ny+14)){int otx=(ppx+8)/16,oty=(ppy+14)/16;ppx=nx;ppy=ny;
     if((ppx+8)/16!=otx||(ppy+14)/16!=oty)steps++;
     int tx=(ppx+8)/16,ty=(ppy+14)/16;char tl=tileat(tx,ty);
@@ -779,7 +780,7 @@ static void title(void){
   for(int i=0;i<7;i++){int cx=62+i*18;tri(cx,58+bob-(i%3)*6,12,26,RGB(10,24,30));px(cx+6,60+bob-(i%3)*6,RGB(31,31,31));}
   rect(0,140,240,20,RGB(6,12,20));for(int i=0;i<8;i++)line(i*34-(t%34),140,i*34-(t%34)+16,160,RGB(10,18,28));
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"GBA v1.5.0 - Capitulos 1 a 3",RGB(31,31,31));
+  ctext(50,"GBA v1.5.1 - Capitulos 1 a 3",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
   if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;
