@@ -6,3 +6,11 @@ turnos con 4 waifus (Aria, Lyra, Sana, Kaede), jefe Guardian del Cristal
 y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
+
+## v1.1.0
+Musica y efectos PSG originales (titulo, pueblo/campo, batalla), agua
+animada, flores brillantes, sombras de nubes sobre el mapa, casas con
+detalle, retratos mejorados, dano flotante en batalla, transiciones con
+fade, Cueva del Cristal explorable con cofre (2 pociones + 120G), jefe
+dentro de la cueva, mision e inventario en pantalla de equipo (START).
+Guardado SRAM compatible con v1.0.0.
