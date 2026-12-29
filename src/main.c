@@ -6,11 +6,19 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define SRAM ((volatile u8*)0x0E000000)
 static u16 *BB=(u16*)0x02000000;
 #include "font.h"
+#include "sprites.h"
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
 static u32 rng=1234567;
 static int gframe,musicmode,chestdone,shake,playframes;
 static const unsigned short NOTES[16]={1046,1175,1319,1397,1568,1760,1976,2093,1568,1760,2093,1760,1568,1397,1319,1175};
-static void snd_init(void){*(volatile u16*)0x04000084=0x0080;*(volatile u16*)0x04000080=0xFF77;*(volatile u16*)0x04000082=0xFF02;}
+static void snd_init(void){*(volatile u16*)0x04000084=0x0080;*(volatile u16*)0x04000080=0xFF77;*(volatile u16*)0x04000082=0xFF02;
+ /* canal 3: onda muestreada propia (armonia) */
+ *(volatile u16*)0x04000070=0x0040;
+ {static const u8 wv[16]={0x01,0x23,0x45,0x67,0x89,0xAB,0xCD,0xEF,0xFE,0xDC,0xBA,0x98,0x76,0x54,0x32,0x10};
+  for(int i=0;i<16;i++)*(volatile u8*)(0x04000090+i)=wv[i];}
+ *(volatile u16*)0x04000070=0x00C0;}
+static void wave(int hz){int f=2048-(2097152/hz);if(f<0)f=0;if(f>2047)f=2047;
+ *(volatile u16*)0x04000072=0x2000;*(volatile u16*)0x04000074=0x8000|f;}
 static void beep(int hz,int vol){int f=2048-(131072/hz);if(f<0)f=0;if(f>2047)f=2047;
  *(volatile u16*)0x04000060=0;*(volatile u16*)0x04000062=(vol<<12)|(2<<6)|0x20;*(volatile u16*)0x04000064=0x8000|f;}
 static void bass(int hz){int f=2048-(131072/hz);if(f<0)f=0;if(f>2047)f=2047;
@@ -20,14 +28,30 @@ static void music_tick(void){if(gframe%7)return;int n=(gframe/7)%32;
  if(!(n&1)){int m=n/2;
   if(musicmode==1)beep(NOTES[(m*3)%16]/2,5);else if(musicmode==2)beep(NOTES[m],4);
   else if(musicmode==3)beep(NOTES[(m/2*5+3)%16]/4,4);else if(musicmode==4)beep(NOTES[(m*5+2)%16]/2,4);else beep(NOTES[m]/2,3);
-  bass(NOTES[(m/4*4)%16]/4);}
+  bass(NOTES[(m/4*4)%16]/4);wave(NOTES[(m+4)%16]/2);}
  if(musicmode==1||musicmode==4)perc(n%8==4);else if(n%16==8)perc(0);}
 static void fade(int out){*(volatile u16*)0x04000050=0x00FF;for(int i=0;i<=16;i++){*(volatile u16*)0x04000054=out?i:16-i;
   while(REG_VCOUNT>=160);while(REG_VCOUNT<160);}if(!out)*(volatile u16*)0x04000054=0;}
 static u32 rnd(void){rng=rng*1664525+1013904223;return rng>>16;}
 static int rndn(int n){return rnd()%n;}
 static void vsync(void){while(REG_VCOUNT>=160);while(REG_VCOUNT<160);}
-static void flip(void){gframe++;playframes++;music_tick();vsync();
+static int obj_world;
+static void obj_init(void){
+ volatile u8*obj=(volatile u8*)0x06014000;
+ for(unsigned i=0;i<sizeof(HERO_OBJ);i++)obj[i]=HERO_OBJ[i];
+ volatile u16*pal=(volatile u16*)0x05000200;
+ for(int b=0;b<4;b++)for(int i=0;i<16;i++)pal[b*16+i]=HERO_OBJ_PAL[b][i];
+ volatile u16*oam=(volatile u16*)0x07000000;
+ for(int i=0;i<128;i++){oam[i*4]=160;oam[i*4+1]=240;oam[i*4+2]=0;oam[i*4+3]=0;}
+ *(volatile u16*)0x0400000C=2; /* BG2 prioridad 2: OBJ queda encima del bitmap */}
+static void obj_set(int slot,int x,int y,int who,int dir,int frame){
+ volatile u16*oam=(volatile u16*)0x07000000;
+ if(x<-16||x>=240||y<-32||y>=160){oam[slot*4]=160;oam[slot*4+1]=240;return;}
+ oam[slot*4]=(y&255)|(2<<14);
+ oam[slot*4+1]=(x&511)|(2<<14);
+ oam[slot*4+2]=(((who*4+dir)*2+frame)*8)|(who<<12);}
+static void flip(void){gframe++;playframes++;music_tick();
+ REG_DISPCNT=obj_world?0x1443:0x0403;obj_world=0;vsync();
  *(volatile u32*)0x040000D4=(u32)BB; *(volatile u32*)0x040000D8=0x06000000;
  *(volatile u32*)0x040000DC=0x84000000|19200;}
 static void px(int x,int y,u16 c){if(x>=0&&x<240&&y>=0&&y<160)BB[y*240+x]=c;}
@@ -49,6 +73,11 @@ static void ellip(int cx,int cy,int rx,int ry,u16 c){int x=rx;
 static void line(int x0,int y0,int x1,int y1,u16 c){int dx=x1-x0,dy=y1-y0,n=dx<0?-dx:dx;int m=dy<0?-dy:dy;if(m>n)n=m;if(!n){px(x0,y0,c);return;}
  for(int i=0;i<=n;i++)px(x0+dx*i/n,y0+dy*i/n,c);}
 static void tri(int x,int y,int w,int h,u16 c){for(int j=0;j<h;j++){int ww=w*j/h;rect(x+(w-ww)/2,y+j,ww,1,c);}}
+static void blit_spr(int x,int y,const Sprite*sp){
+ for(int j=0;j<sp->h;j++){int yy=y+j;if(yy<0||yy>=160)continue;
+  const u8*row=sp->px+j*sp->w;
+  for(int i=0;i<sp->w;i++){int xx=x+i;u8 v=row[i];
+   if(v&&xx>=0&&xx<240)BB[yy*240+xx]=sp->pal[v];}}}
 static int slen(const char*s){int n=0;while(s[n])n++;return n;}
 static void numstr(char*b,int v){char t[12];int i=0,j=0;if(v<0){b[j++]='-';v=-v;}if(!v)t[i++]='0';while(v){t[i++]='0'+v%10;v/=10;}while(i)b[j++]=t[--i];b[j]=0;}
 static void text(int x,int y,const char*s,u16 c){for(int i=0;s[i];i++){unsigned char ch=s[i];int idx;
@@ -121,28 +150,10 @@ static int load(void){
  mapid=0;pxx=15;pyy=12;return 1;}
 /* drawing characters */
 static void girl(int x,int y,int i,int big,int walk){
- Hero*h=&H[i];int s=big?2:1;int bob=(walk&8)?s:0;y+=bob;
- ellip(x+8*s,y+30*s,8*s,2*s,RGB(2,6,4));
- rect(x+3*s,y+2*s,10*s,16*s,h->hair);circ(x+8*s,y+4*s,6*s,h->hair);
- circ(x+8*s,y+8*s,5*s,RGB(31,24,19));
- rect(x+3*s,y+3*s,10*s,3*s,h->hair);rect(x+3*s,y+5*s,2*s,7*s,h->hair);rect(x+11*s,y+5*s,2*s,7*s,h->hair);
- px(x+6*s,y+8*s,RGB(4,4,10));px(x+9*s,y+8*s,RGB(4,4,10));
- if(big){rect(x+5*s,y+8*s,2,2,RGB(6,10,20));rect(x+9*s,y+8*s,2,2,RGB(6,10,20));px(x+5*s,y+10*s,RGB(31,18,18));px(x+10*s,y+10*s,RGB(31,18,18));}
- circ(x+12*s,y+3*s,2*s,h->acc);line(x+4*s,y+4*s,x+6*s,y+12*s,RGB(31,31,31));px(x+7*s,y+11*s,RGB(24,8,12));
- tri(x+1*s,y+13*s,14*s,12*s,h->dress);rect(x+6*s,y+13*s,4*s,4*s,h->acc);
- rect(x+5*s,y+25*s,2*s,5*s,RGB(31,24,19));rect(x+9*s,y+25*s,2*s,5*s,RGB(31,24,19));
- rect(x+4*s,y+29*s,3*s,2*s,RGB(10,6,6));rect(x+9*s,y+29*s,3*s,2*s,RGB(10,6,6));
- if(i==0){line(x+14*s,y+14*s,x+20*s,y+4*s,RGB(28,30,31));line(x+13*s,y+15*s,x+16*s,y+12*s,RGB(31,24,8));}
- if(i==1){line(x+14*s,y+22*s,x+17*s,y+4*s,RGB(16,10,6));circ(x+17*s,y+4*s,3*s,RGB(10,25,31));px(x+17*s,y+4*s,RGB(31,31,31));}
- if(i==2){line(x+14*s,y+22*s,x+16*s,y+6*s,RGB(24,20,10));circ(x+16*s,y+5*s,3*s,RGB(31,20,24));}
- if(i==3){for(int j=-6;j<=6;j++)px(x+(15+(6-(j<0?-j:j))/2)*s,y+(14+j)*s,RGB(18,10,4));line(x+15*s,y+8*s,x+15*s,y+20*s,RGB(28,28,28));}
-}
-static void portrait(int x,int y,int i){Hero*h=&H[i];box(x,y,44,44);
- rect(x+8,y+4,28,34,h->hair);circ(x+22,y+12,14,h->hair);circ(x+22,y+18,11,RGB(31,24,19));
- rect(x+10,y+8,24,7,h->hair);tri(x+14,y+14,6,6,h->hair);tri(x+24,y+14,6,6,h->hair);
- rect(x+16,y+18,4,6,RGB(6,8,18));rect(x+25,y+18,4,6,RGB(6,8,18));px(x+17,y+19,RGB(31,31,31));px(x+26,y+19,RGB(31,31,31));
- ellip(x+14,y+26,3,2,RGB(31,18,18));ellip(x+31,y+26,3,2,RGB(31,18,18));rect(x+20,y+27,5,2,RGB(24,8,12));
- circ(x+34,y+8,4,h->acc);tri(x+8,y+32,28,10,h->dress);line(x+13,y+7,x+19,y+16,RGB(31,31,31));line(x+15,y+18,x+13,y+16,RGB(4,4,8));line(x+29,y+18,x+31,y+16,RGB(4,4,8));circ(x+22,y+34,3,h->acc);px(x+22,y+34,RGB(31,31,31));}
+ int bob=big?((walk>>3)&1):0;
+ if(big)blit_spr(x,y+bob,GIRL_SPR[i]);
+ else blit_spr(x,y,HERO_SPR[i*8+2+((walk>>3)&1)]);}
+static void portrait(int x,int y,int i){box(x,y,44,44);blit_spr(x+2,y+2,PORT_SPR[i]);}
 /* maps 30x20 */
 static const char*TOWN[20]={
 "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -273,36 +284,18 @@ static const char*TOWER[20]={
 "##############################"};
 static char tileat(int x,int y){if(x<0||y<0||x>=30||y>=20)return 'T';return (mapid==5?DESERT:mapid==4?TOWER:mapid==3?FOREST:mapid==2?CAVE:mapid?FIELD:TOWN)[y][x];}
 static int solid(char t){return t=='T'||t=='H'||t=='R'||t=='W'||t=='C'||t=='D'||t=='S'||t=='X'||t=='#'||t=='K'||t=='B'||t=='N'||t=='Y'||t=='J'||t=='Z'||t=='V';}
+static const char TCH[]=".,FTRHDSWCXgE#KBNMYJZ dV";
 static void drawtile(int sx,int sy,char t,int wx,int wy){
- int alt=(wx+wy)&1;
- if(mapid==5)rect(sx,sy,16,16,alt?RGB(28,22,10):RGB(30,24,12));else if(mapid==2||mapid==4)rect(sx,sy,16,16,alt?RGB(7,7,12):RGB(9,8,14));else if(mapid==3)rect(sx,sy,16,16,alt?RGB(4,14,8):RGB(5,16,9));else if(mapid==0)rect(sx,sy,16,16,alt?RGB(8,20,8):RGB(9,22,9));else rect(sx,sy,16,16,alt?RGB(6,16,10):RGB(7,18,11));
- if(t==','){rect(sx,sy,16,16,RGB(24,20,14));px(sx+3,sy+5,RGB(18,14,9));px(sx+11,sy+11,RGB(18,14,9));}
- if(t=='F'){if(((gframe>>4)+wx+wy)&3)px(sx+8,sy+2,RGB(31,31,20));px(sx+4,sy+6,RGB(31,14,22));px(sx+11,sy+10,RGB(31,26,8));px(sx+8,sy+3,RGB(28,20,31));px(sx+4,sy+7,RGB(6,20,6));px(sx+11,sy+11,RGB(6,20,6));}
- if(t=='T'){rect(sx+7,sy+10,3,6,RGB(14,8,4));circ(sx+8,sy+7,7,RGB(4,16,6));circ(sx+5,sy+9,5,RGB(6,20,8));circ(sx+11,sy+9,5,RGB(5,18,7));px(sx+5,sy+5,RGB(31,16,20));px(sx+11,sy+7,RGB(31,16,20));}
- if(t=='R'){rect(sx,sy,16,16,RGB(24,8,10));for(int i=0;i<4;i++)rect(sx,sy+i*4,16,1,RGB(16,5,7));}
- if(t=='H'){rect(sx,sy,16,16,RGB(28,24,18));rect(sx,sy+13,16,3,RGB(20,16,12));rect(sx+3,sy+4,5,6,RGB(12,24,30));frame(sx+3,sy+4,5,6,RGB(16,10,6));rect(sx+10,sy+4,4,6,RGB(31,26,14));frame(sx+10,sy+4,4,6,RGB(16,10,6));}
- if(t=='D'||t=='S'){rect(sx,sy,16,16,RGB(28,24,18));rect(sx+4,sy+2,8,14,RGB(14,8,4));frame(sx+4,sy+2,8,14,RGB(31,24,8));px(sx+10,sy+9,RGB(31,24,8));}
- if(t=='W'){int a=(gframe>>3)&3;rect(sx,sy,16,16,RGB(6,14,28));line(sx+1+a,sy+5,sx+6+a,sy+5,RGB(18,28,31));line(sx+9-a,sy+11,sx+14-a,sy+11,RGB(18,28,31));px(sx+4+a,sy+8,RGB(31,31,31));}
- if(t=='C'){tri(sx+3,sy+2,10,13,RGB(10,24,30));tri(sx+5,sy+5,6,10,RGB(18,30,31));px(sx+8,sy+4,RGB(31,31,31));}
- if(t=='X'){rect(sx,sy,16,16,RGB(10,10,14));ellip(sx+8,sy+10,6,7,RGB(2,2,5));tri(sx+2,sy,12,5,RGB(18,18,24));}
- if(t=='g'){rect(sx,sy,16,16,RGB(5,18,7));for(int i=0;i<6;i++){int gx=sx+2+i*2;line(gx,sy+15,gx-2,sy+4,RGB(10,26,10));line(gx,sy+15,gx+2,sy+5,RGB(14,28,12));}}
- if(t=='E'){rect(sx,sy,16,16,RGB(24,20,14));}
- if(t=='#'){rect(sx,sy,16,16,RGB(13,12,18));tri(sx,sy+4,16,12,RGB(18,17,24));px(sx+4,sy+6,RGB(24,23,30));px(sx+11,sy+10,RGB(8,8,12));}
- if(t=='K'){rect(sx+2,sy+6,12,9,RGB(18,10,4));rect(sx+2,sy+4,12,4,RGB(24,14,6));frame(sx+2,sy+4,12,11,RGB(31,24,8));rect(sx+7,sy+8,2,4,RGB(31,24,8));}
- if(t=='N'||t=='M'){rect(sx,sy,16,16,RGB(24,20,14));tri(sx+3,sy+3,10,11,RGB(10,24,30));px(sx+8,sy+6,RGB(31,31,31));}
- if(t=='Y'){rect(sx,sy,16,16,RGB(14,12,22));rect(sx+3,sy+2,10,14,RGB(20,16,30));tri(sx+1,sy,14,6,RGB(28,8,18));rect(sx+6,sy+8,4,8,RGB(4,4,10));}
- if(t=='J'){rect(sx+2,sy+6,12,9,RGB(10,18,24));rect(sx+2,sy+4,12,4,RGB(14,26,30));frame(sx+2,sy+4,12,11,RGB(31,24,8));rect(sx+7,sy+8,2,4,RGB(31,24,8));}
- if(t=='Z'){tri(sx+2,sy+1,12,15,RGB(24,8,28));tri(sx+5,sy+5,6,11,RGB(31,14,24));px(sx+8,sy+4,RGB(31,31,31));}
- if(t=='d'){line(sx+2,sy+12,sx+8,sy+7,RGB(24,18,7));line(sx+8,sy+7,sx+14,sy+12,RGB(31,27,16));px(sx+8,sy+5,RGB(10,22,10));}
- if(t=='V'){tri(sx+2,sy+1,12,15,RGB(30,18,4));tri(sx+5,sy+5,6,11,RGB(31,24,8));px(sx+8,sy+4,RGB(31,8,8));}
- if(t=='B'){tri(sx+2,sy+1,12,15,RGB(10,26,31));tri(sx+5,sy+5,6,11,RGB(20,31,31));px(sx+8,sy+4,RGB(31,8,16));}
- {int h=(wx*37+wy*17)&15;px(sx+2+h%12,sy+2+(h*5)%12,RGB(31,31,28));px(sx+13-h%10,sy+13-(h*3)%10,RGB(4,8,6));}
+ int tid=0;for(int i=0;TCH[i];i++)if(TCH[i]==t){tid=i;break;}
+ int biome=mapid==5?2:(mapid==2||mapid==4)?1:0;
+ blit_spr(sx,sy,TILE_SPR[biome*21+tid]);
+ if(t=='F'&&(((gframe>>4)+wx+wy)&3))px(sx+8,sy+2,RGB(31,31,20));
+ if(t=='W'){int a=(gframe>>3)&3;line(sx+1+a,sy+5,sx+6+a,sy+5,RGB(18,28,31));}
 }
 /* Cache de tiles: cada tile (mapa, tipo, alternancia, animacion) se dibuja una vez
  * en un buffer y luego solo se copia; el mapa deja de redibujar cientos de primitivas por frame. */
 #define TC_SLOTS 300
 #define TC_BASE ((u16*)0x02013000)
-static const char TCH[]=".,FTRHDSWCXgE#KBNMYJZ dV";
 static short tc_slot[6*24*2*4];static int tc_n,tc_init;
 static u16 scratch[16*240];
 static void blit_tile(int sx,int sy,const u16*src){
@@ -346,25 +339,8 @@ static const int SPC[4]={6,8,10,14};
 static const int SPLV[4]={1,3,5,8};
 static int spell_count(int hi){int n=0;for(int i=0;i<4;i++)if(H[hi].lv>=SPLV[i])n++;return n;}
 static void enemy_draw(int x,int y,int type,int t){
- ellip(x+16,y+34,15,3,RGB(2,6,4));
- if(type==0){ellip(x+16,y+24,14,11,RGB(10,24,30));ellip(x+12,y+19,6,4,RGB(20,30,31));circ(x+11,y+23,2,RGB(4,4,10));circ(x+21,y+23,2,RGB(4,4,10));tri(x+12,y+2,8,12,RGB(18,30,31));}
- if(type==1){int f=(t&8)?-3:3;tri(x-2,y+8+f,16,10,RGB(16,10,24));tri(x+18,y+8+f,16,10,RGB(16,10,24));circ(x+16,y+18,9,RGB(24,16,30));circ(x+12,y+16,2,RGB(31,10,10));circ(x+20,y+16,2,RGB(31,10,10));tri(x+10,y+4,4,7,RGB(24,16,30));tri(x+18,y+4,4,7,RGB(24,16,30));}
- if(type==2){rect(x+4,y+10,24,22,RGB(16,16,20));rect(x+8,y+2,16,12,RGB(20,20,24));circ(x+13,y+8,2,RGB(31,20,6));circ(x+20,y+8,2,RGB(31,20,6));rect(x-2,y+12,7,18,RGB(13,13,17));rect(x+27,y+12,7,18,RGB(13,13,17));tri(x+12,y-6,8,10,RGB(10,24,30));}
- if(type==3){ellip(x+16,y+24,13,8,RGB(28,14,4));circ(x+26,y+16,7,RGB(30,16,5));tri(x+21,y+4,5,8,RGB(28,14,4));tri(x+28,y+4,5,8,RGB(28,14,4));circ(x+28,y+15,2,RGB(4,4,4));tri(x-4,y+12,12,16,RGB(31,20,6));}
- if(type==4){int f=(t&8)?2:-2;ellip(x+6,y+12+f,8,4,RGB(24,28,31));ellip(x+26,y+12-f,8,4,RGB(24,28,31));circ(x+16,y+12,7,RGB(20,16,28));circ(x+16,y+13,5,RGB(28,24,26));tri(x+9,y+18,14,16,RGB(14,10,24));circ(x+14,y+12,1,RGB(31,10,20));circ(x+18,y+12,1,RGB(31,10,20));}
- if(type==5){rect(x-4,y+6,40,30,RGB(12,12,20));rect(x+2,y-8,28,18,RGB(16,16,26));circ(x+11,y+1,3,RGB(31,8,16));circ(x+22,y+1,3,RGB(31,8,16));tri(x+8,y-24,16,18,RGB(10,26,31));tri(x+12,y-20,8,14,RGB(20,31,31));rect(x-12,y+10,9,24,RGB(10,10,16));rect(x+35,y+10,9,24,RGB(10,10,16));}
-}
-static void enemy_draw2(int x,int y,int type,int t){
- ellip(x+16,y+34,15,3,RGB(2,6,4));
- if(type==6){ellip(x+16,y+24,14,8,RGB(18,18,26));circ(x+27,y+16,7,RGB(22,22,32));tri(x+22,y+4,5,8,RGB(18,18,26));tri(x+29,y+4,5,8,RGB(18,18,26));circ(x+29,y+15,2,RGB(31,28,8));tri(x-4,y+14,12,14,RGB(24,24,36));}
- if(type==7){tri(x+6,y+14,20,22,RGB(18,8,26));circ(x+16,y+12,7,RGB(28,24,20));tri(x+4,y-2,24,10,RGB(10,6,18));rect(x+12,y-10,8,10,RGB(10,6,18));circ(x+13,y+12,1,RGB(20,31,14));circ(x+19,y+12,1,RGB(20,31,14));line(x+24,y+22,x+32,y+6,RGB(16,10,6));circ(x+32,y+5,3,RGB(20,31,14));}
- if(type==8){rect(x+6,y+10,20,24,RGB(16,16,24));rect(x+9,y+0,14,13,RGB(22,22,32));rect(x+11,y+6,10,3,RGB(4,4,8));circ(x+13,y+7,1,RGB(31,8,16));circ(x+19,y+7,1,RGB(31,8,16));line(x+26,y+24,x+34,y+2,RGB(28,30,31));tri(x+10,y-8,12,10,RGB(28,8,18));}
- if(type==10){ellip(x+16,y+26,13,7,RGB(28,20,8));circ(x+27,y+18,6,RGB(30,22,10));tri(x+22,y+8,4,7,RGB(28,20,8));circ(x+29,y+17,1,RGB(4,4,4));line(x-2,y+20,x+6,y+12,RGB(31,24,8));}
- if(type==11){tri(x+6,y+14,20,22,RGB(28,22,12));circ(x+16,y+12,7,RGB(28,24,20));rect(x+8,y+2,16,6,RGB(31,28,20));circ(x+13,y+12,1,RGB(4,4,4));circ(x+19,y+12,1,RGB(4,4,4));line(x+24,y+24,x+32,y+8,RGB(31,24,8));}
- if(type==12){ellip(x+16,y+24,14,10,RGB(24,16,6));for(int i=0;i<4;i++)line(x+4+i*7,y+30,x+2+i*7,y+38,RGB(18,12,4));line(x+26,y+16,x+34,y+4,RGB(28,18,6));circ(x+34,y+4,4,RGB(31,10,10));circ(x+12,y+20,2,RGB(31,28,8));circ(x+20,y+20,2,RGB(31,28,8));}
- if(type==13){rect(x+4,y+8,24,28,RGB(28,20,8));rect(x+8,y-4,16,14,RGB(30,22,10));circ(x+12,y+3,2,RGB(31,8,8));circ(x+20,y+3,2,RGB(31,8,8));tri(x+6,y-16,20,14,RGB(31,24,8));rect(x-8,y+12,9,22,RGB(24,16,6));rect(x+31,y+12,9,22,RGB(24,16,6));}
- if(type==9){int f=(t&8)?2:-2;ellip(x+2,y+14+f,10,5,RGB(20,8,28));ellip(x+30,y+14-f,10,5,RGB(20,8,28));tri(x+6,y+14,20,24,RGB(14,6,22));circ(x+16,y+10,8,RGB(28,24,26));rect(x+8,y+0,16,8,RGB(24,8,28));circ(x+13,y+10,1,RGB(31,8,20));circ(x+19,y+10,1,RGB(31,8,20));tri(x+10,y-10,12,12,RGB(31,24,8));}
-}
+ int bob=(t>>3)&1;blit_spr(x-4,y-6+bob,ENEM_SPR[type]);}
+static void enemy_draw2(int x,int y,int type,int t){enemy_draw(x,y,type,t);}
 static void battle_bg(int t){
  for(int y=0;y<160;y++){int r=6+y/12,g=8+y/10,b=24-y/14;rect(0,y,240,1,RGB(r>31?31:r,g>31?31:g,b<6?6:b));}
  for(int i=0;i<40;i++)px((i*53+t/8)%240,(i*29)%50,RGB(31,31,28));
@@ -583,21 +559,8 @@ static int battle(int boss){
 static int ppx,ppy,face,walkf,moving; /* face 0up 1down 2left 3right */
 static int npcpx[4],npcpy[4],npcdir[4],npct[4];
 static void walker(int x,int y,int who,int f,int wf,int mv){
- Hero*h=&H[who];int bob=mv?((wf>>3)&1):0;int leg=mv?((wf>>2)&1):0;
- ellip(x+8,y+15,7,2,RGB(2,6,4));
- /* legs walking */
- rect(x+5+(leg?2:0),y+11,3,4,RGB(31,24,19));rect(x+9-(leg?2:0),y+11,3,4,RGB(31,24,19));
- rect(x+4+(leg?2:0),y+14,4,2,RGB(10,6,6));rect(x+9-(leg?2:0),y+14,4,2,RGB(10,6,6));
- tri(x+2,y+4-bob,12,9,h->dress);rect(x+6,y+4-bob,4,3,h->acc);
- /* arms swing */
- rect(x+1,y+5-bob+(leg?1:-0),3,5,RGB(31,24,19));rect(x+12,y+5-bob+(leg?0:1),3,5,RGB(31,24,19));
- if(f==0){circ(x+8,y+1-bob,6,h->hair);rect(x+2,y+1-bob,12,7,h->hair);}
- else{rect(x+2,y-4-bob,12,9,h->hair);circ(x+8,y-2-bob,6,h->hair);circ(x+8,y+1-bob,5,RGB(31,24,19));
-  rect(x+2,y-4-bob,12,3,h->hair);
-  if(f==1){px(x+6,y+1-bob,RGB(4,4,10));px(x+10,y+1-bob,RGB(4,4,10));px(x+5,y+3-bob,RGB(31,18,18));px(x+11,y+3-bob,RGB(31,18,18));}
-  if(f==2)px(x+4,y+1-bob,RGB(4,4,10));if(f==3)px(x+11,y+1-bob,RGB(4,4,10));}
- circ(x+12,y-4-bob,2,h->acc);
-}
+ int frame=mv?((wf>>3)&1):0;
+ blit_spr(x,y-6,HERO_SPR[who*8+f*2+frame]);}
 static int blocked_px(int x,int y){
  int tx=x/16,ty=y/16;char t=tileat(tx,ty);if(solid(t))return 1;
  if(!mapid)for(int i=0;i<4;i++){int dx=npcpx[i]-x,dy=npcpy[i]-y;if(dx<10&&dx>-10&&dy<10&&dy>-10)return 1;}
@@ -610,8 +573,10 @@ static void draw_world(int t){
   drawtile_c(tx*16-camx,ty*16-camy,tileat(tx,ty),tx,ty);
  if(!mapid){ /* signs */
   text(5*16-camx+2,6*16-camy-8,"POSADA",RGB(31,28,16));text(22*16-camx+2,6*16-camy-8,"TIENDA",RGB(31,28,16));
-  for(int i=0;i<4;i++)walker(npcpx[i]-camx,npcpy[i]-camy,NPCS[i].who,npcdir[i],t+i*7,1);}
- walker(ppx-camx,ppy-camy,0,face,walkf,moving);
+  for(int i=0;i<4;i++)obj_set(i,npcpx[i]-camx,npcpy[i]-camy-10,NPCS[i].who,npcdir[i],(t+i*7)>>3&1);}
+ else for(int i=0;i<4;i++)obj_set(i,-32,-32,0,0,0);
+ obj_set(4,ppx-camx,ppy-camy-10,0,face,moving?((walkf>>3)&1):0);
+ obj_world=1;
  box(4,4,158,18);text(10,9,mapid==5?"Desierto Sol":mapid==4?"Torre Sombra":mapid==3?"Bosque Este":mapid==2?"Cueva Cristal":mapid?"Campo Cristal":"Ciudad Aurora",RGB(31,28,16));
  char b[16];numstr(b,gold);text(118,9,b,RGB(31,24,8));text(146,9,"G",RGB(31,24,8));
 }
@@ -780,7 +745,7 @@ static void title(void){
   for(int i=0;i<7;i++){int cx=62+i*18;tri(cx,58+bob-(i%3)*6,12,26,RGB(10,24,30));px(cx+6,60+bob-(i%3)*6,RGB(31,31,31));}
   rect(0,140,240,20,RGB(6,12,20));for(int i=0;i<8;i++)line(i*34-(t%34),140,i*34-(t%34)+16,160,RGB(10,18,28));
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"GBA v1.5.1 - Capitulos 1 a 3",RGB(31,31,31));
+  ctext(50,"GBA v1.6.0 - Capitulos 1 a 3",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
   if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;
@@ -798,6 +763,6 @@ static void title(void){
    musicmode=0;fade(0);return;}}
 }
 int main(void){
- REG_DISPCNT=0x0403;*(volatile u16*)0x04000204=0x4317; /* WAITCNT: ROM 3/1 + prefetch */ snd_init();musicmode=2;
+ REG_DISPCNT=0x0403;*(volatile u16*)0x04000204=0x4317; /* WAITCNT: ROM 3/1 + prefetch */ snd_init();obj_init();musicmode=2;
  newgame();title();explore();
  return 0;}

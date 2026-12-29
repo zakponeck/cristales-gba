@@ -7,6 +7,22 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v1.6.0
+- **Sprites reales en la ROM:** heroinas (4 direcciones x 2 frames), heroinas de
+  batalla/titulo, retratos, 14 enemigos y atlas de tiles de 3 biomas, como datos
+  indexados con paleta y transparencia. Ya no se dibujan con circulos/rectangulos.
+- **Jugador y NPCs como sprites OBJ de hardware** (16x32, 4bpp, paleta por
+  heroina) sobre el fondo bitmap; el resto de pantallas apaga el OBJ.
+- **Editor/conversor:** los PNG editables viven en `assets/` (heroines, girls,
+  portraits, enemies, tiles). Editalos en pixel art y regenera con
+  `python3 tools/make_sprites.py --assets`; sin `--assets` se redibujan.
+  `python3 tools/png2gba.py imagen.png NOMBRE` convierte cualquier PNG suelto.
+- **Musica 4 canales:** melodia + bajo + percusion + canal 3 de onda muestreada
+  propia como armonia. Honesto: no es PCM/DirectSound ni reescritura completa a
+  fondos de tiles de hardware; el fondo sigue bitmap con atlas de tiles y el
+  scroll es por software, pero el pueblo bajo a ~130k instrucciones/frame.
+- Guardado `CCG5` sin cambios; compatible con partidas anteriores.
+
 ## v1.5.0
 - **Capitulo 3:** al sur del Bosque Este (tras la Reina Sombra) esta el **Desierto Sol**: hierba con encuentros, cofre (2 pociones grandes + pluma + 400G) y jefe **Rey de Arena** (820 HP).
 - **Enemigos nuevos:** Coyote Sol, Nomada Arena y Escorpion Rey, con estados alterados.

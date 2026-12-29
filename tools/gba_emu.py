@@ -11,6 +11,7 @@ class GBA:
         mu.mem_map(0x08000000, 0x02000000); mu.mem_write(0x08000000, open(rom,'rb').read())
         mu.mem_map(0x02000000, 0x40000); mu.mem_map(0x03000000, 0x8000)
         mu.mem_map(0x06000000, 0x20000); mu.mem_map(0x04000000, 0x1000)
+        mu.mem_map(0x05000000, 0x400); mu.mem_map(0x07000000, 0x400)  # paleta y OAM (sprites OBJ)
         mu.mem_map(0x0E000000, 0x10000)
         if sram: mu.mem_write(0x0E000000, sram)
         s.keys = 0; s.frames = 0; s.vc = 0; s.insn = 0
