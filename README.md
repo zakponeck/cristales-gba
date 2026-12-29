@@ -4,8 +4,19 @@ Ciudad Aurora explorable estilo Pokemon/FF clasico: camina con scroll suave,
 NPCs que se mueven, posada, tienda, campo con hierba alta, batallas por
 turnos con 4 waifus (Aria, Lyra, Sana, Kaede), jefe Guardian del Cristal
 y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
-Compilar: ./build.sh (clang armv4t + ld.lld). Creditos: zakponeck,
+Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
+
+## v1.2.0
+- **Arreglo critico de la division por software (`src/div.c`):** `__aeabi_uidivmod` devolvia una struct por puntero oculto en vez de cociente/resto en r0/r1; segun la version de clang el juego se colgaba en cualquier `%`. Ahora cumple la ABI EABI (y sale antes de la division cuando n < d).
+- **Las puertas de la Posada y la Tienda ahora se pueden usar:** estaban rodeadas de muro (no se podia llegar a ellas) y por eso era imposible comprar, dormir o guardar en el pueblo. La puerta paso a la fila de abajo de cada casa.
+- **Rendimiento ~3x:** tiles del mapa en cache (se dibujan una vez y se copian), `rect` con escritura de 32 bits y recorte, circulos/elipses por tramos, ROM con prefetch (WAITCNT). Pixel a pixel identico al anterior en el pueblo.
+- **Guardado de 16 bits (formato `CCG2`):** HP/MP/XP ya no se truncan a 255 (con el nivel 9+ el XP se corrompia). Sigue cargando partidas v1.0/v1.1 (`CCG1`).
+- **Objetos:** menu Objeto en batalla (Pocion / Eter) y, en la pantalla de Equipo (START), A usa Pocion y R usa Eter sobre la heroina elegida con la cruceta.
+- **Subida de nivel con aviso** ("Aria sube a Nv 2!") y XP/oro ganados en la victoria; nivel maximo 40, oro maximo 9999.
+- **Cueva del Cristal con encuentros** (Golem, Zorro Igneo, Hada Sombria) y musica propia, mas tranquila.
+- Dialogos con ajuste de linea (los textos largos se salian de pantalla), NPC con frases nuevas tras vencer al Guardian, tienda/posada y menu de batalla sin texto cortado, fuente con "i", "l", "I" centradas.
+- Pruebas: `tools/smoke.py` arranca la ROM en un emulador minimo (Unicorn) y recorre titulo, posada, guardado, batalla y Continuar; corre en GitHub Actions (`build.yml`).
 
 ## v1.1.0
 Musica y efectos PSG originales (titulo, pueblo/campo, batalla), agua

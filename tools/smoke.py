@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Prueba de humo: arranca la ROM en un emulador minimo (Unicorn) y recorre
+titulo -> partida nueva -> pueblo -> posada (guardar) -> campo -> batalla -> Continuar.
+Uso: python3 tools/smoke.py [rom] [game.elf]   (necesita: pip install unicorn pillow)"""
+import sys, os, subprocess
+sys.path.insert(0, os.path.dirname(__file__))
+from gba_emu import GBA
+A,B,R,L,U,D = 1,2,16,32,64,128
+rom = sys.argv[1] if len(sys.argv)>1 else 'Cristales-del-Cielo.gba'
+elf = sys.argv[2] if len(sys.argv)>2 else 'game.elf'
+nm = subprocess.run(['llvm-nm',elf] if subprocess.run(['which','llvm-nm'],capture_output=True).returncode==0 else ['llvm-nm-18',elf],capture_output=True,text=True).stdout
+S = {l.split()[2]:int(l.split()[0],16) for l in nm.splitlines() if len(l.split())==3}
+class T:
+    def __init__(s, sram=None): s.g=GBA(rom,sram); s.plan=[]; s.n=0
+    def peek(s,k): return int.from_bytes(s.g.mu.mem_read(S[k],4),'little',signed=True)
+    def poke(s,k,v): s.g.mu.mem_write(S[k],int(v).to_bytes(4,'little',signed=True))
+    def go(s,n,keys=0):
+        if keys: s.plan.append((s.n,s.n+n,keys))
+        s.n+=n
+        ok=s.g.run_flips(s.n,lambda f: sum(m for a,b,m in s.plan if a<=f<b) and __import__('functools').reduce(lambda x,y:x|y,[m for a,b,m in s.plan if a<=f<b],0))
+        assert ok, 'el emulador fallo (instruccion invalida / memoria)'
+    def tap(s,k,w=6): s.plan.append((s.n,s.n+2,k)); s.go(2+w)
+def check(c,msg):
+    print(('OK   ' if c else 'FALLA'),msg)
+    if not c: sys.exit(1)
+t=T(); t.go(20); t.tap(A,10); t.tap(A,30); t.go(30)
+check(t.peek('mapid')==0 and t.peek('gold')==120,'partida nueva en el pueblo con 120 G')
+# posada: la puerta debe ser alcanzable y permitir guardar
+t.poke('ppx',5*16); t.poke('ppy',6*16-4); t.poke('face',0); t.go(3); t.go(3,U); t.go(4); t.tap(A,8)
+t.tap(D,4); t.tap(A,10); t.tap(A,10); t.tap(B,10)
+sram=t.g.sram(); check(bytes(sram[:4])==b'CCG2','la posada guarda la partida (formato CCG2)')
+# campo: encuentro aleatorio en la hierba
+t.poke('mapid',1); t.poke('ppx',9*16); t.poke('ppy',1*16); t.go(3)
+bat=False
+for _ in range(120):
+    t.go(14,R); t.go(14,L)
+    if t.peek('musicmode')==1: bat=True; break
+check(bat,'la hierba del campo provoca batallas')
+# Continuar desde la SRAM guardada
+u=T(sram=bytes(sram)); u.go(10); u.tap(D,4); u.tap(A,10); u.go(40)
+check(u.peek('gold')==120,'Continuar carga la partida guardada')
+# coste por frame (regresion de rendimiento): menos de 400k instrucciones por flip en el pueblo
+t2=T(); t2.go(20); t2.tap(A,10); t2.tap(A,30); t2.go(60)
+fi=t2.g.flip_insn; d=[b-a for a,b in zip(fi,fi[1:])][-30:]
+avg=sum(d)//len(d); check(avg<400000,f'rendimiento del pueblo: {avg} instrucciones por frame (limite 400000)')
+print('Todo bien')
