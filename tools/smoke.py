@@ -28,7 +28,7 @@ check(t.peek('mapid')==0 and t.peek('gold')==120,'partida nueva en el pueblo con
 # posada: la puerta debe ser alcanzable y permitir guardar
 t.poke('ppx',5*16); t.poke('ppy',6*16-4); t.poke('face',0); t.go(3); t.go(3,U); t.go(4); t.tap(A,8)
 t.tap(D,4); t.tap(A,10); t.tap(A,10); t.tap(B,10)
-sram=t.g.sram(); check(bytes(sram[:4])==b'CCG4','la posada guarda la partida (formato CCG4)')
+sram=t.g.sram(); check(bytes(sram[:4])==b'CCG5','la posada guarda la partida (formato CCG5)')
 # campo: encuentro aleatorio en la hierba
 t.poke('mapid',1); t.poke('ppx',9*16); t.poke('ppy',1*16); t.go(3)
 bat=False
@@ -52,4 +52,11 @@ for _ in range(160):
     t3.go(14,R); t3.go(14,L)
     if t3.peek('musicmode')==1: bat=True; break
 check(bat,'la hierba del Bosque Este provoca batallas (capitulo 2)')
+t4=T(); t4.go(20); t4.tap(A,10); t4.tap(A,30); t4.go(20)
+t4.poke('bossdone',1); t4.poke('boss2done',1); t4.poke('mapid',5); t4.poke('ppx',9*16); t4.poke('ppy',1*16); t4.go(3)
+bat=False
+for _ in range(160):
+    t4.go(14,R); t4.go(14,L)
+    if t4.peek('musicmode')==1: bat=True; break
+check(bat,'la hierba del Desierto Sol provoca batallas (capitulo 3)')
 print('Todo bien')

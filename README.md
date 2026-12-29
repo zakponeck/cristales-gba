@@ -7,6 +7,17 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v1.5.0
+- **Capitulo 3:** al sur del Bosque Este (tras la Reina Sombra) esta el **Desierto Sol**: hierba con encuentros, cofre (2 pociones grandes + pluma + 400G) y jefe **Rey de Arena** (820 HP).
+- **Enemigos nuevos:** Coyote Sol, Nomada Arena y Escorpion Rey, con estados alterados.
+- **Graficos con mas detalle:** textura pixel a pixel en tiles, brillos en pelo/ropa y sprites nuevos del desierto (sigue dibujado por codigo, sin reescritura a tiles de hardware).
+- **Musica en varios canales:** melodia + bajo (canal cuadrado 2) + percusion de ruido, con tema propio del desierto.
+- **Mision secundaria:** Lyra pide vencer 6 enemigos; premio 300G + 1 pluma.
+- **Afinidad:** campamento en la posada sube la afinidad (max 10); con afinidad 2+ se desbloquea **Ataque en pareja** en batalla (10 MP).
+- **Minimapa con SELECT:** mapa de la zona, posicion y pista de mision.
+- **Equipo por heroina:** arma individual en la tienda (300G por nivel, max 3, ATK +3 DEF +1), ademas del equipo cristal general.
+- Guardado `CCG5`; sigue cargando `CCG4`, `CCG3`, `CCG2` y `CCG1`.
+
 ## v1.4.0
 - **Capitulo 2:** tras vencer al Guardian, el sendero al este del Campo Cristal lleva al **Bosque Este** (hierba alta, cofre con 2 pociones grandes + pluma + 250G) y a la **Torre Sombra**, con encuentros propios y jefe final **Reina Sombra** (560 HP).
 - **Enemigos nuevos:** Lobo Luna (veneno), Bruja Bosque (sueno) y Caballero Sombra (aturdimiento), dibujados y con estados alterados.
