@@ -155,27 +155,7 @@ static void girl(int x,int y,int i,int big,int walk){
  else blit_spr(x,y,HERO_SPR[i*8+2+((walk>>3)&1)]);}
 static void portrait(int x,int y,int i){box(x,y,44,44);blit_spr(x+2,y+2,PORT_SPR[i]);}
 /* maps 30x20 */
-static const char*TOWN[20]={
-"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-"T......F......,,,,......F....T",
-"T..RRRRR......,,,,....RRRRR..T",
-"T..RHHHR..TT..,,,,..T.RHHHR..T",
-"T..RHHHR......,,,,....RHHHT..T",
-"T..HHDHH..F...,,,,.F..HHSHH..T",
-"T..........,,,,,,,,,,,,......T",
-"T..F..TT...,,,,....TT...F....T",
-"T......... ,,,,..............T",
-"T..RRRR...,,,,...F...RRRR....T",
-"T..RHHHR..,,,,.......RHHHR...T",
-"T..HHHHH..,,,,..TT...HHHHH...T",
-"T......F..,,,,...............T",
-"T..TT.....,,,,.....F..TT.....T",
-"T.........,,,,...............T",
-"T..F......,,,,......C........T",
-"T....WW...,,,,...WW..........T",
-"T...WWWW..,,,,..WWWW..F......T",
-"T.........,,,,...............T",
-"TTTTTTTTTTTTTTEETTTTTTTTTTTTTT"};
+#include "maps.h"
 static const char*FIELD[20]={
 "TTTTTTTTTTTTXXTTTTTTTTTTTTTTTT",
 "T....F..gggg.,,.......F..ggg.T",
@@ -282,21 +262,23 @@ static const char*TOWER[20]={
 "#............................#",
 "#.............MM.............#",
 "##############################"};
-static char tileat(int x,int y){if(x<0||y<0||x>=30||y>=20)return 'T';return (mapid==5?DESERT:mapid==4?TOWER:mapid==3?FOREST:mapid==2?CAVE:mapid?FIELD:TOWN)[y][x];}
-static int solid(char t){return t=='T'||t=='H'||t=='R'||t=='W'||t=='C'||t=='D'||t=='S'||t=='X'||t=='#'||t=='K'||t=='B'||t=='N'||t=='Y'||t=='J'||t=='Z'||t=='V';}
-static const char TCH[]=".,FTRHDSWCXgE#KBNMYJZ dV";
+typedef struct{const char*const*r;int w,h;}Map;
+static const Map MAPS[10]={{TOWN,40,28},{FIELD,30,20},{CAVE,30,20},{FOREST,30,20},{TOWER,30,20},{DESERT,30,20},{INN,12,9},{SHOP,12,9},{HOMEA,10,8},{HOMEB,10,8}};
+static char tileat(int x,int y){const Map*m=&MAPS[mapid];if(x<0||y<0||x>=m->w||y>=m->h)return 'T';return m->r[y][x];}
+static int solid(char t){switch(t){case 'T':case 'H':case 'h':case 'R':case 'Q':case 'q':case 'r':case 'U':case 'u':case 'W':case 'C':case 'X':case '#':case 'K':case 'B':case 'N':case 'Y':case 'J':case 'Z':case 'V':case 'f':case 'i':case 'w':case 'c':case 't':case 'b':case 's':case 'v':return 1;}return 0;}
+static const char TCH[]=".,FTRHDSWCXgE#KBNMYJZdVQqrUuhOPfieopctbsvw";
+#define NT 42
+static int biome_of(void){return mapid>=6?3:mapid==5?2:(mapid==2||mapid==4)?1:0;}
 static void drawtile(int sx,int sy,char t,int wx,int wy){
  int tid=0;for(int i=0;TCH[i];i++)if(TCH[i]==t){tid=i;break;}
- int biome=mapid==5?2:(mapid==2||mapid==4)?1:0;
- blit_spr(sx,sy,TILE_SPR[biome*21+tid]);
+ blit_spr(sx,sy,TILE_SPR[biome_of()*NT+tid]);
  if(t=='F'&&(((gframe>>4)+wx+wy)&3))px(sx+8,sy+2,RGB(31,31,20));
  if(t=='W'){int a=(gframe>>3)&3;line(sx+1+a,sy+5,sx+6+a,sy+5,RGB(18,28,31));}
 }
-/* Cache de tiles: cada tile (mapa, tipo, alternancia, animacion) se dibuja una vez
- * en un buffer y luego solo se copia; el mapa deja de redibujar cientos de primitivas por frame. */
+/* Cache de tiles: cada tile (bioma, tipo, animacion) se dibuja una vez y luego solo se copia. */
 #define TC_SLOTS 300
 #define TC_BASE ((u16*)0x02013000)
-static short tc_slot[6*24*2*4];static int tc_n,tc_init;
+static short tc_slot[4*48*4];static int tc_n,tc_init;
 static u16 scratch[16*240];
 static void blit_tile(int sx,int sy,const u16*src){
  int x0=sx<0?-sx:0,x1=sx+16>240?240-sx:16,y0=sy<0?-sy:0,y1=sy+16>160?160-sy:16;
@@ -307,9 +289,9 @@ static void blit_tile(int sx,int sy,const u16*src){
 static void drawtile_c(int sx,int sy,char t,int wx,int wy){
  if(!tc_init){for(int i=0;i<(int)(sizeof tc_slot/sizeof tc_slot[0]);i++)tc_slot[i]=-1;tc_init=1;}
  int tid=0;for(int i=0;TCH[i];i++)if(TCH[i]==t){tid=i;break;}
- int alt=(wx+wy)&1,an=0;
+ int an=0;
  if(t=='F')an=(((gframe>>4)+wx+wy)&3)?1:0;else if(t=='W')an=(gframe>>3)&3;
- int key=((mapid*24+tid)*2+alt)*4+an;int sl=tc_slot[key];
+ int key=(biome_of()*48+tid)*4+an;int sl=tc_slot[key];
  if(sl<0){
   if(tc_n>=TC_SLOTS){drawtile(sx,sy,t,wx,wy);return;}
   sl=tc_n++;tc_slot[key]=sl;
@@ -318,23 +300,16 @@ static void drawtile_c(int sx,int sy,char t,int wx,int wy){
  blit_tile(sx,sy,TC_BASE+sl*256);}
 typedef struct{int x,y,who;const char*line;}Npc;
 static const char*NPC_DONE[4]={"Lyra: El cristal brilla de nuevo. Gracias, Aria!","Sana: Descansen en la posada, se lo ganaron.","Kaede: Al este del campo hay un bosque y una torre!","Aria: Fue un gran viaje. Esto recien empieza."};
-static const Npc NPCS[4]={{10,7,1,"Lyra: El cristal del cielo se apaga..."},{20,12,2,"Sana: La posada cura a todas."},{8,13,3,"Kaede: Al sur esta el campo."},{22,7,0,"Aria: La cueva esta al norte del campo."}};
-static void drawmap(int frame){
- int camx=pxx*16-112,camy=pyy*16-72;if(camx<0)camx=0;if(camy<0)camy=0;if(camx>240)camx=240;if(camy>160)camy=160;
- for(int ty=0;ty<20;ty++)for(int tx=0;tx<30;tx++){int sx=tx*16-camx,sy=ty*16-camy;if(sx>-16&&sx<240&&sy>-16&&sy<160)drawtile(sx,sy,tileat(tx,ty),tx,ty);}
- if(!mapid)for(int i=0;i<4;i++)girl(NPCS[i].x*16-camx,NPCS[i].y*16-camy-14,NPCS[i].who,0,frame+i*3);
- girl(pxx*16-camx,pyy*16-camy-14,0,0,frame);
- box(4,4,150,18);text(10,9,mapid==5?"Desierto Sol":mapid==3?"Bosque Este":mapid==4?"Torre Sombra":mapid?"Campo Cristal":"Ciudad Aurora",RGB(31,28,16));
- char b[24];numstr(b,gold);text(112,9,b,RGB(31,24,8));text(140,9,"G",RGB(31,24,8));
-}
+static const Npc NPCS[4]={{22,12,1,"Lyra: El cristal del cielo se apaga..."},{14,16,2,"Sana: La posada cura a todas."},{9,15,3,"Kaede: Al sur esta el campo."},{23,21,0,"Aria: La cueva esta al norte del campo."}};
+static const Npc INPC[4]={{5,2,2,"Posadera: Bienvenidas! Descansen."},{5,2,3,"Tendero: Todo para sus aventuras!"},{2,3,0,"Abuela Mira: Lyra no para quieta, cuidenla."},{2,3,3,"Tomas: Dicen que la torre tiene una reina."}};
 /* battle */
 typedef struct{const char*name;int hp,mhp,atk,def,xp,gold,type,spd,status,sturn;}Enemy;
 static Enemy E[3];static int ne,bossfight;
 static const char*SPN[4][4]={
- {"Corte Luz","Hoja Veneno","Corte Doble","Aurora Final"},
- {"Chispa","Sueno Estelar","Nova Menor","Meteoro"},
+ {"Corte Luz","Hoja Veneno","Corte Doble","Aurora Fin"},
+ {"Chispa","Sueno Luna","Nova Menor","Meteoro"},
  {"Luz Sana","Purificar","Luz Mayor","Renacer Luz"},
- {"Flecha Luz","Flecha Aturdidora","Lluvia Menor","Flecha Celeste"}};
+ {"Flecha Luz","Flecha Rayo","Lluvia Mini","Flecha Sol"}};
 static const int SPC[4]={6,8,10,14};
 static const int SPLV[4]={1,3,5,8};
 static int spell_count(int hi){int n=0;for(int i=0;i<4;i++)if(H[hi].lv>=SPLV[i])n++;return n;}
@@ -365,8 +340,8 @@ static void battle_draw(int t,int selhero,int menu,int target,const char*log1){
  box(4,112,232,44);
  for(int i=0;i<4;i++){int x=10+(i%2)*82,y=116+(i/2)*15;text(x,y,H[i].name,selhero==i?RGB(31,28,10):RGB(31,31,31));
   char b[16];numstr(b,H[i].hp);text(x+44,y,b,RGB(20,31,20));bar(x,y+9,64,H[i].hp,H[i].mhp,RGB(10,26,10));}
- if(menu>=0){box(158,94,78,62);const char*it[7]={"Atacar","Magia","Especial","Objeto","Defender","Pareja","Huir"};
-  for(int i=0;i<7;i++)text(168,98+i*8,it[i],i==menu?RGB(31,28,8):RGB(31,31,31));text(160,98+menu*8,">",RGB(31,28,8));}
+ if(menu>=0){box(158,84,78,72);const char*it[7]={"Atacar","Magia","Especial","Objeto","Defender","Pareja","Huir"};
+  for(int i=0;i<7;i++)text(168,88+i*9,it[i],i==menu?RGB(31,28,8):RGB(31,31,31));text(160,88+menu*9,">",RGB(31,28,8));}
  else if(log1)text(10,148,log1,RGB(31,31,24));
 }
 static void fx(int x,int y,int kind){for(int f=0;f<18;f++){battle_draw(f,-1,-1,-1,0);
@@ -488,10 +463,10 @@ static int battle(int boss){
       char b[40];b[0]=0;scat(b,H[pick].name);scat(b," revive!");battle_msg(t,b);done=1;continue;}
      if(menu==1){int ns=spell_count(hi),sel2=0,cancel=0;
       while(1){poll();t++;if(HIT(K_U))sel2=(sel2+ns-1)%ns;if(HIT(K_D))sel2=(sel2+1)%ns;
-       battle_draw(t,hi,-1,target,0);box(118,86,118,70);
-       for(int i=0;i<ns;i++){text(136,92+i*14,SPN[hi][i],i==sel2?RGB(31,28,8):RGB(31,31,31));
-        char bb[10];bb[0]=0;ncat(bb,SPC[i]);scat(bb,"MP");text(206,92+i*14,bb,RGB(14,22,31));}
-       text(124,92+sel2*14,">",RGB(31,28,8));flip();
+       battle_draw(t,hi,-1,target,0);box(108,86,128,70);
+       for(int i=0;i<ns;i++){text(124,92+i*14,SPN[hi][i],i==sel2?RGB(31,28,8):RGB(31,31,31));
+        char bb[10];bb[0]=0;ncat(bb,SPC[i]);text(216,92+i*14,bb,RGB(14,22,31));}
+       text(114,92+sel2*14,">",RGB(31,28,8));flip();
        if(HIT(K_B)){cancel=1;break;}if(HIT(K_A))break;}
       if(cancel)continue;
       if(H[hi].mp<SPC[sel2]){battle_msg(t,"Sin MP!");continue;}
@@ -512,7 +487,7 @@ static int battle(int boss){
        if(st&&(!boss||rndn(100)<50)){E[target].status=st;E[target].sturn=3;scat(b," Estado!");}
        else if(st)scat(b," Resistio!");}
       battle_msg(t,b);continue;}
-     if(menu==5){if(affinity<2){battle_msg(t,"Pareja: afinidad 2+ (posada)");continue;}
+     if(menu==5){if(affinity<2){battle_msg(t,"Pareja: afinidad 2+");continue;}
       if(H[hi].mp<10){battle_msg(t,"Pareja cuesta 10 MP!");continue;}H[hi].mp-=10;
       int dmg2=H[hi].atk*4+affinity*8-E[target].def+rndn(12);fx(ex,ey,1);fx(ex,ey,3);hurt_enemy(target,dmg2);
       char b[48];b[0]=0;scat(b,"Ataque en pareja -");ncat(b,dmg2);battle_msg(t,b);done=1;continue;}
@@ -561,46 +536,58 @@ static int npcpx[4],npcpy[4],npcdir[4],npct[4];
 static void walker(int x,int y,int who,int f,int wf,int mv){
  int frame=mv?((wf>>3)&1):0;
  blit_spr(x,y-6,HERO_SPR[who*8+f*2+frame]);}
-static int blocked_px(int x,int y){
- int tx=x/16,ty=y/16;char t=tileat(tx,ty);if(solid(t))return 1;
- if(!mapid)for(int i=0;i<4;i++){int dx=npcpx[i]-x,dy=npcpy[i]-y;if(dx<10&&dx>-10&&dy<10&&dy>-10)return 1;}
+static int ptx,pty,mvl,mvdx,mvdy,turnt,retx,rety;
+static int ntx[4],nty[4],nmv[4],ndx[4],ndy[4];
+#define TSX 19
+#define TSY 15
+static void setpos(int x,int y){ptx=x;pty=y;ppx=x*16;ppy=y*16;mvl=0;turnt=0;}
+static int npc_at(int tx,int ty){
+ if(!mapid){for(int i=0;i<4;i++){if(ntx[i]==tx&&nty[i]==ty)return i+1;
+   if(nmv[i]>0&&ntx[i]-ndx[i]==tx&&nty[i]-ndy[i]==ty)return i+1;}}
+ else if(mapid>=6&&INPC[mapid-6].x==tx&&INPC[mapid-6].y==ty)return 5;
  return 0;}
+static const char*mapname(void){return mapid==0?"Ciudad Aurora":mapid==1?"Campo Cristal":mapid==2?"Cueva Cristal":mapid==3?"Bosque Este":mapid==4?"Torre Sombra":mapid==5?"Desierto Sol":mapid==6?"Posada":mapid==7?"Tienda":"Casa";}
 static void draw_world(int t){
- int camx=ppx-112,camy=ppy-72;if(camx<0)camx=0;if(camy<0)camy=0;if(camx>240)camx=240;if(camy>160)camy=160;
- int tx0=camx/16,ty0=camy/16;if(tx0>0)tx0--;if(ty0>0)ty0--;
- int tx1=tx0+17,ty1=ty0+12;if(tx1>30)tx1=30;if(ty1>20)ty1=20;
+ const Map*m=&MAPS[mapid];int mw=m->w*16,mh=m->h*16;
+ int camx=ppx-112,camy=ppy-72;
+ if(mw<=240)camx=(mw-240)/2;else{if(camx<0)camx=0;if(camx>mw-240)camx=mw-240;}
+ if(mh<=160)camy=(mh-160)/2;else{if(camy<0)camy=0;if(camy>mh-160)camy=mh-160;}
+ if(mw<240||mh<160)rect(0,0,240,160,RGB(0,0,0));
+ int tx0=camx<0?0:camx>>4,ty0=camy<0?0:camy>>4;
+ int tx1=((camx+239)>>4)+1,ty1=((camy+159)>>4)+1;if(tx1>m->w)tx1=m->w;if(ty1>m->h)ty1=m->h;
  for(int ty=ty0;ty<ty1;ty++)for(int tx=tx0;tx<tx1;tx++)
   drawtile_c(tx*16-camx,ty*16-camy,tileat(tx,ty),tx,ty);
- if(!mapid){ /* signs */
-  text(5*16-camx+2,6*16-camy-8,"POSADA",RGB(31,28,16));text(22*16-camx+2,6*16-camy-8,"TIENDA",RGB(31,28,16));
-  for(int i=0;i<4;i++)obj_set(i,npcpx[i]-camx,npcpy[i]-camy-10,NPCS[i].who,npcdir[i],(t+i*7)>>3&1);}
+ if(!mapid){
+  for(int i=0;i<4;i++){npcpx[i]=ntx[i]*16-ndx[i]*nmv[i];npcpy[i]=nty[i]*16-ndy[i]*nmv[i];
+   obj_set(i,npcpx[i]-camx,npcpy[i]-camy-10,NPCS[i].who,npcdir[i],nmv[i]>0?((nmv[i]>>3)&1):0);}}
+ else if(mapid>=6){const Npc*n=&INPC[mapid-6];obj_set(0,n->x*16-camx,n->y*16-camy-10,n->who,1,0);for(int i=1;i<4;i++)obj_set(i,-32,-32,0,0,0);}
  else for(int i=0;i<4;i++)obj_set(i,-32,-32,0,0,0);
- obj_set(4,ppx-camx,ppy-camy-10,0,face,moving?((walkf>>3)&1):0);
+ obj_set(4,ppx-camx,ppy-camy-10,0,face,mvl>0?((mvl>>3)&1):moving?((walkf>>3)&1):0);
  obj_world=1;
- box(4,4,158,18);text(10,9,mapid==5?"Desierto Sol":mapid==4?"Torre Sombra":mapid==3?"Bosque Este":mapid==2?"Cueva Cristal":mapid?"Campo Cristal":"Ciudad Aurora",RGB(31,28,16));
+ box(4,4,158,18);text(10,9,mapname(),RGB(31,28,16));
  char b[16];numstr(b,gold);text(118,9,b,RGB(31,24,8));text(146,9,"G",RGB(31,24,8));
 }
 static void shop_menu(int inn){
  int sel=0;while(1){poll();
   for(int y=0;y<160;y++)rect(0,y,240,1,RGB(8,8,18+y/16));
-  box(14,14,212,130);ctext(20,inn?"POSADA AURORA":"TIENDA CRISTAL",RGB(31,28,12));
-  portrait(22,44,inn?2:1);
+  box(14,6,212,150);ctext(10,inn?"POSADA AURORA":"TIENDA CRISTAL",RGB(31,28,12));
+  portrait(22,40,inn?2:1);
   const char*it[12];int pr[12];
-  if(inn){it[0]="Dormir y curar";pr[0]=30;it[1]="Campamento afinidad";pr[1]=0;it[2]="Guardar partida";pr[2]=0;it[3]="Salir";pr[3]=0;}
-  else{it[0]="Pocion (+45 HP)";pr[0]=25;it[1]="Pocion grande";pr[1]=60;it[2]="Eter (+20 MP)";pr[2]=35;it[3]="Antidoto";pr[3]=20;it[4]="Pluma de vida";pr[4]=120;it[5]="Equipo cristal +1";pr[5]=250;it[6]="Arma Aria +1";pr[6]=300;it[7]="Arma Lyra +1";pr[7]=300;it[8]="Arma Sana +1";pr[8]=300;it[9]="Arma Kaede +1";pr[9]=300;it[10]="Guardar partida";pr[10]=0;it[11]="Salir";pr[11]=0;}
+  if(inn){it[0]="Dormir y curar";pr[0]=30;it[1]="Campamento";pr[1]=0;it[2]="Guardar partida";pr[2]=0;it[3]="Salir";pr[3]=0;}
+  else{it[0]="Pocion (+45 HP)";pr[0]=25;it[1]="Pocion grande";pr[1]=60;it[2]="Eter (+20 MP)";pr[2]=35;it[3]="Antidoto";pr[3]=20;it[4]="Pluma de vida";pr[4]=120;it[5]="Equipo cristal";pr[5]=250;it[6]="Arma Aria +1";pr[6]=300;it[7]="Arma Lyra +1";pr[7]=300;it[8]="Arma Sana +1";pr[8]=300;it[9]="Arma Kaede +1";pr[9]=300;it[10]="Guardar partida";pr[10]=0;it[11]="Salir";pr[11]=0;}
   int n=inn?4:12;
   if(HIT(K_U))sel=(sel+n-1)%n;if(HIT(K_D))sel=(sel+1)%n;
-  for(int i=0;i<n;i++){text(76,34+i*9,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
-   if(pr[i]){char b[12];numstr(b,pr[i]);text(198,34+i*9,b,RGB(31,24,8));}}
-  text(68,34+sel*9,">",RGB(31,28,8));
-  char b[40];numstr(b,gold);text(76,132,"Oro:",RGB(31,31,31));text(114,132,b,RGB(31,24,8));b[0]=0;scat(b,"Afin ");ncat(b,affinity);text(160,132,b,RGB(31,18,24));
+  for(int i=0;i<n;i++){text(76,22+i*10,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
+   if(pr[i]){char b[12];numstr(b,pr[i]);text(198,22+i*10,b,RGB(31,24,8));}}
+  text(68,22+sel*10,">",RGB(31,28,8));
+  char b[40];numstr(b,gold);text(76,142,"Oro:",RGB(31,31,31));text(114,142,b,RGB(31,24,8));b[0]=0;scat(b,"Afin ");ncat(b,affinity);text(160,142,b,RGB(31,18,24));
   flip();
   if(HIT(K_B))return;
   if(HIT(K_A)){if(sel==n-1)return;
    if(inn&&sel==0){if(gold>=30){gold-=30;for(int i=0;i<4;i++){H[i].hp=H[i].mhp;H[i].mp=H[i].mmp;H[i].status=0;H[i].sturn=0;}msg("Durmieron como reinas.","HP y MP restaurados!");}
     else msg("No tienes 30 de oro.","");continue;}
    if(inn&&sel==1){if(affinity>=10)msg("Afinidad al maximo!","Ataque en pareja listo.");
-    else{affinity++;const char*cd[4]={"Aria y Lyra rien bajo las estrellas.","Sana cura a Kaede y hablan del viaje.","Las cuatro comparten te y recuerdos.","Kaede promete cuidar a todas."};
+    else{affinity++;const char*cd[4]={"Aria y Lyra rien juntas.","Sana cura a Kaede.","Comparten te y recuerdos.","Kaede cuida a todas."};
      msg(cd[affinity%4],"Afinidad +1!");save();}continue;}
    if(!inn&&sel>=6&&sel<=9){int hi2=sel-6;if(heroequip[hi2]>=3)msg("Arma al maximo (Nv 3).","");
     else if(gold>=300){gold-=300;heroequip[hi2]++;H[hi2].atk+=3;H[hi2].def+=1;
@@ -629,41 +616,70 @@ static void ending2(int ch){
 }
 static void gameover(void){
  for(int y=0;y<160;y++)rect(0,y,240,1,RGB(10,4,10));
- ctext(60,"FIN DEL JUEGO",RGB(31,12,16));ctext(80,"Las waifus vuelven al pueblo...",RGB(31,31,31));flip();waitkey();
- for(int i=0;i<4;i++){H[i].hp=H[i].mhp/2;H[i].mp=H[i].mmp/2;}gold=gold>50?gold-50:0;mapid=0;ppx=15*16;ppy=12*16;musicmode=0;}
+ ctext(60,"FIN DEL JUEGO",RGB(31,12,16));ctext(80,"Las heroinas vuelven a casa",RGB(31,31,31));flip();waitkey();
+ for(int i=0;i<4;i++){H[i].hp=H[i].mhp/2;H[i].mp=H[i].mmp/2;}gold=gold>50?gold-50:0;mapid=0;setpos(TSX,TSY);face=0;musicmode=0;}
+static void warp(int m,int x,int y,int f,int mus){
+ fade(1);mapid=m;setpos(x,y);face=f;musicmode=mus;draw_world(0);flip();fade(0);}
+static const char*SIGN_A[5]={"POSADA AURORA","Casa de la Abuela Mira","TIENDA CRISTAL","Casa de Tomas","Ciudad Aurora"};
+static const char*SIGN_B[5]={"Descanso y partida","","Pociones y equipo","","Al sur: Campo Cristal"};
+static void arrive(int*cool){
+ steps++;if(*cool>0)(*cool)--;
+ char tl=tileat(ptx,pty);
+ if(tl=='E'){
+  if(mapid==0)warp(1,14,18,0,0);
+  else if(mapid==2)warp(1,14,2,1,0);
+  else if(mapid==3){if(!boss2done){msg("Sendero al desierto...","Primero vence a la Reina.");setpos(ptx,17);face=0;}else warp(5,14,1,1,4);}
+  else if(mapid==5)warp(3,14,17,0,0);
+  else warp(0,19,26,0,0);
+  *cool=2;}
+ else if(tl=='M'){if(mapid==3)warp(1,27,8,2,0);else if(mapid==4)warp(3,26,17,0,0);*cool=2;}
+ else if(!mapid&&(tl=='D'||tl=='S'||tl=='O'||tl=='P')){
+  int m=tl=='D'?6:tl=='S'?7:tl=='O'?8:9;retx=ptx;rety=pty;
+  warp(m,MAPS[m].w/2-1,MAPS[m].h-2,0,0);}
+ else if(mapid>=6&&tl=='e')warp(0,retx,rety+1,1,0);
+ else if((mapid==1||mapid==3||mapid==5)&&tl=='g'&&*cool<=0){if(rndn(100)<10){int r=battle(0);if(r<0)gameover();*cool=3;}}
+ else if(((mapid==2&&!bossdone)||(mapid==4&&!boss2done))&&tl=='.'&&*cool<=0){if(rndn(100)<8){int r=battle(0);if(r<0)gameover();*cool=4;}}
+}
+static void npc_wander(void){
+ for(int i=0;i<4;i++){
+  if(nmv[i]>0){nmv[i]--;if(!nmv[i]){ndx[i]=0;ndy[i]=0;}continue;}
+  if(--npct[i]>0)continue;
+  npct[i]=30+rndn(90);int dd=rndn(4);npcdir[i]=dd;
+  int ddx=dd==3?1:dd==2?-1:0,ddy=dd==1?1:dd==0?-1:0,nx=ntx[i]+ddx,ny=nty[i]+ddy;
+  char tl=tileat(nx,ny);int hx=nx-NPCS[i].x,hy=ny-NPCS[i].y;
+  if((tl=='.'||tl==',')&&hx>=-3&&hx<=3&&hy>=-3&&hy<=3&&!npc_at(nx,ny)
+   &&!(nx==ptx&&ny==pty)&&!(mvl>0&&nx==ptx-mvdx&&ny==pty-mvdy)){ntx[i]=nx;nty[i]=ny;ndx[i]=ddx;ndy[i]=ddy;nmv[i]=16;}}}
+static void talk(int who,const char*line,int t){draw_world(t);portrait(8,66,who);box(56,116,176,40);
+ text_wrap(64,122,20,line,RGB(31,31,31));flip();waitkey();}
 static void explore(void){
- ppx=15*16;ppy=12*16;face=1;
- for(int i=0;i<4;i++){npcpx[i]=NPCS[i].x*16;npcpy[i]=NPCS[i].y*16;npcdir[i]=1;npct[i]=i*40;}
+ setpos(TSX,TSY);face=0;
+ for(int i=0;i<4;i++){ntx[i]=NPCS[i].x;nty[i]=NPCS[i].y;nmv[i]=0;ndx[i]=ndy[i]=0;npcdir[i]=1;npct[i]=i*40;}
  int t=0,cool=0;
  while(1){poll();t++;moving=0;
-  int dx=0,dy=0;
-  if(DOWN(K_U)){dy=-1;face=0;}else if(DOWN(K_D)){dy=1;face=1;}
-  else if(DOWN(K_L)){dx=-1;face=2;}else if(DOWN(K_R)){dx=1;face=3;}
-  if(dx||dy){moving=1;walkf++;
-   int nx=ppx+dx*3,ny=ppy+dy*3;
-   if(!blocked_px(nx+8,ny+14)){int otx=(ppx+8)/16,oty=(ppy+14)/16;ppx=nx;ppy=ny;
-    if((ppx+8)/16!=otx||(ppy+14)/16!=oty)steps++;
-    int tx=(ppx+8)/16,ty=(ppy+14)/16;char tl=tileat(tx,ty);
-    if(tl=='E'){fade(1);if(mapid==0){mapid=1;ppy=18*16;}else if(mapid==2){mapid=1;ppx=14*16;ppy=2*16;}else if(mapid==3){if(!boss2done){msg("Sendero al desierto...","Primero vence a la Reina.");ppy=17*16;}else{mapid=5;ppx=14*16;ppy=1*16;musicmode=4;}}else if(mapid==5){mapid=3;ppx=14*16;ppy=17*16;musicmode=0;}else{mapid=0;ppy=1*16;}cool=30;if(mapid!=5)musicmode=mapid==2?3:0;fade(0);}
-    else if(tl=='M'){fade(1);if(mapid==3){mapid=1;ppx=27*16;ppy=8*16;}else if(mapid==4){mapid=3;ppx=26*16;ppy=17*16;}cool=30;musicmode=0;fade(0);}
-    else if((mapid==1||mapid==3||mapid==5)&&tl=='g'&&cool<=0){if(rndn(100)<7){int r=battle(0);if(r<0)gameover();cool=60;}}
-    else if(((mapid==2&&!bossdone)||(mapid==4&&!boss2done))&&tl=='.'&&cool<=0){if(rndn(1000)<18){int r=battle(0);if(r<0)gameover();cool=90;}}
-   }}
-  if(cool>0)cool--;
-  /* NPCs wander */
-  if(!mapid)for(int i=0;i<4;i++){npct[i]--;if(npct[i]<=0){npct[i]=40+rndn(80);npcdir[i]=rndn(4);}
-   int nx=npcpx[i]+(npcdir[i]==3?1:npcdir[i]==2?-1:0),ny=npcpy[i]+(npcdir[i]==1?1:npcdir[i]==0?-1:0);
-   char tl=tileat((nx+8)/16,(ny+14)/16);
-   if(!solid(tl)&&tl!='E'){int ddx=nx-ppx,ddy=ny-ppy;if(ddx>14||ddx<-14||ddy>14||ddy<-14){npcpx[i]=nx;npcpy[i]=ny;}}}
+  int d=-1;
+  if(DOWN(K_U))d=0;else if(DOWN(K_D))d=1;else if(DOWN(K_L))d=2;else if(DOWN(K_R))d=3;
+  int spd=DOWN(K_B)?4:2;
+  if(mvl==0){
+   if(d<0)turnt=0;
+   else if(d!=face){face=d;turnt=6;}
+   else if(turnt>0)turnt--;
+   else{int dx=d==3?1:d==2?-1:0,dy=d==1?1:d==0?-1:0;int nx=ptx+dx,ny=pty+dy;
+    if(!solid(tileat(nx,ny))&&!npc_at(nx,ny)){mvdx=dx;mvdy=dy;ptx=nx;pty=ny;mvl=16;}
+    else{moving=1;walkf++;}}}
+  int arrived=0;
+  if(mvl>0){mvl-=spd;moving=1;walkf++;ppx=ptx*16-mvdx*mvl;ppy=pty*16-mvdy*mvl;if(mvl<=0){mvl=0;arrived=1;}}
+  if(arrived)arrive(&cool);
+  if(!mapid)npc_wander();
   draw_world(t);flip();
   if(HIT(K_SEL)){while(1){poll();for(int y=0;y<160;y++)rect(0,y,240,1,RGB(4,6,16));
     ctext(4,"MINIMAPA",RGB(31,28,12));
-    for(int ty2=0;ty2<20;ty2++)for(int tx2=0;tx2<30;tx2++){char tt=tileat(tx2,ty2);
-     u16 cc=solid(tt)?RGB(16,16,24):tt=='g'?RGB(8,24,10):tt=='W'?RGB(8,16,30):RGB(24,22,16);
-     rect(45+tx2*5,16+ty2*5,5,5,cc);}
-    rect(45+(ppx/16)*5,16+(ppy/16)*5,5,5,RGB(31,10,20));
-    ctext(122,boss3done?"Todo en paz.":boss2done?"Pista: sur del Bosque Este, Desierto Sol":bossdone?"Pista: este del campo, Torre Sombra":"Pista: norte del campo, la cueva",RGB(31,31,24));
-    ctext(136,queststage==1?"Mision Lyra: vence enemigos y vuelve":queststage==2?"Mision Lyra completada":"Habla con Lyra: mision secundaria",RGB(28,28,20));
+    {const Map*mm=&MAPS[mapid];int cs=mm->w>30?3:mm->w>12?5:8;int ox=(240-mm->w*cs)/2,oy=16;
+     for(int ty2=0;ty2<mm->h;ty2++)for(int tx2=0;tx2<mm->w;tx2++){char tt=tileat(tx2,ty2);
+      u16 cc=solid(tt)?RGB(16,16,24):tt=='g'?RGB(8,24,10):tt=='W'?RGB(8,16,30):RGB(24,22,16);
+      rect(ox+tx2*cs,oy+ty2*cs,cs,cs,cc);}
+     rect(ox+ptx*cs,oy+pty*cs,cs,cs,RGB(31,10,20));}
+    ctext(122,boss3done?"Todo en paz.":boss2done?"Pista: Desierto Sol (sur)":bossdone?"Pista: Torre Sombra (este)":"Pista: la cueva (norte)",RGB(31,31,24));
+    ctext(136,queststage==1?"Lyra: vence enemigos, vuelve":queststage==2?"Mision Lyra completada":"Habla con Lyra (mision)",RGB(28,28,20));
     ctext(148,"SELECT o B para volver",RGB(24,24,28));flip();
     if(HIT(K_B)||HIT(K_SEL))break;}}
   if(HIT(K_START)){ /* pantalla de equipo: A usa Pocion, R usa Eter en la heroina elegida */
@@ -680,10 +696,10 @@ static void explore(void){
      bar(cx+50,cy+33,62,H[i].hp,H[i].mhp,RGB(10,26,10));
      b[0]=0;scat(b,"MP ");ncat(b,H[i].mp);scat(b,"/");ncat(b,H[i].mmp);text(cx+50,cy+40,b,RGB(14,22,31));
      bar(cx+50,cy+49,62,H[i].mp,H[i].mmp,RGB(10,18,30));}
-    {char b[48];b[0]=0;scat(b,"Poc ");ncat(b,potions);scat(b," Gde ");ncat(b,bigpotions);scat(b," Eter ");ncat(b,ethers);
-     scat(b," Ant ");ncat(b,antidotes);scat(b," Plu ");ncat(b,feathers);scat(b," Oro ");ncat(b,gold);
-     ctext(131,b,RGB(31,31,24));}
-    ctext(141,boss3done?"Capitulos completos!":boss2done?"Mision: Desierto Sol":bossdone?"Mision: Torre Sombra":"Mision: el Guardian",RGB(28,28,20));
+    {char b[48];b[0]=0;scat(b,"Pocion ");ncat(b,potions);scat(b,"  Grande ");ncat(b,bigpotions);scat(b,"  Eter ");ncat(b,ethers);
+     ctext(131,b,RGB(31,31,24));
+     b[0]=0;scat(b,"Antid ");ncat(b,antidotes);scat(b,"  Pluma ");ncat(b,feathers);scat(b,"  Oro ");ncat(b,gold);
+     ctext(141,b,RGB(31,31,24));}
     if(nt>0){nt--;ctext(151,note,RGB(20,31,20));}else ctext(151,"A Pocion R Eter L Antidoto B",RGB(24,24,28));
     flip();
     if(HIT(K_A)){if(potions<=0){note[0]=0;scat(note,"Sin pociones");nt=60;}
@@ -696,22 +712,27 @@ static void explore(void){
      else if(H[cur].mp>=H[cur].mmp){note[0]=0;scat(note,"Ya tiene el MP lleno");nt=60;}
      else{ethers--;H[cur].mp+=20;if(H[cur].mp>H[cur].mmp)H[cur].mp=H[cur].mmp;beep(1976,7);note[0]=0;scat(note,H[cur].name);scat(note," +20 MP");nt=60;}}
     if(HIT(K_B)||HIT(K_START))break;}}
-  if(HIT(K_A)){
-   int tx=(ppx+8)/16,ty=(ppy+14)/16;
-   int fx=tx+(face==3?1:face==2?-1:0),fy=ty+(face==1?1:face==0?-1:0);
-   char tl=tileat(fx,fy);
-   if(!mapid&&tl=='D')shop_menu(1);
-   else if(!mapid&&tl=='S')shop_menu(0);
-   else if(mapid==1&&tl=='X'){fade(1);mapid=2;ppx=14*16;ppy=17*16;face=0;musicmode=3;fade(0);
-    msg("Cueva del Cristal","Mision: busca al Guardian");}
+  if(HIT(K_A)&&mvl==0){
+   int fx=ptx+(face==3?1:face==2?-1:0),fy=pty+(face==1?1:face==0?-1:0);
+   char tl=tileat(fx,fy);int k=npc_at(fx,fy);
+   if(k&&!mapid){int i=k-1;npcdir[i]=face^1;
+    if(NPCS[i].who==1){
+      if(queststage==0){queststage=1;questkills=0;msg("Lyra: Mision! Vence 6","enemigos y vuelve conmigo.");save();}
+      else if(queststage==1&&questkills>=6){queststage=2;gold+=300;if(gold>9999)gold=9999;feathers++;msg("Lyra: Lo lograron!","Premio: 300G y 1 pluma.");save();}
+      else if(queststage==1){char qb[36];qb[0]=0;scat(qb,"Lyra: Llevan ");ncat(qb,questkills);scat(qb," de 6 enemigos.");msg(qb,"Sigue asi!");}
+      else msg("Lyra: Gracias por todo!","Eres la mejor, Aria.");}
+    else talk(NPCS[i].who,bossdone?NPC_DONE[i]:NPCS[i].line,t);}
+   else if(k==5||(mapid>=6&&tl=='c')){if(mapid==6)shop_menu(1);else if(mapid==7)shop_menu(0);else talk(INPC[mapid-6].who,INPC[mapid-6].line,t);}
+   else if(!mapid&&tl=='i'){int n=4;for(int q=0;q<4;q++)if(fx==TOWN_DOORS[q][0]+2&&fy==TOWN_DOORS[q][1]+1)n=q;msg(SIGN_A[n],SIGN_B[n]);}
+   else if(mapid==1&&tl=='X'){warp(2,14,17,0,3);msg("Cueva del Cristal","Mision: busca al Guardian");}
    else if(mapid==2&&tl=='K'){if(chestdone)msg("Cofre vacio.","");else{chestdone=1;potions+=2;gold+=120;if(gold>9999)gold=9999;beep(1568,9);
      msg("Cofre: 2 pociones y 120G!","");save();}}
    else if(mapid==2&&tl=='B'){if(bossdone)msg("El cristal brilla en paz.","Capitulo completado!");
     else{msg("Guardian del Cristal:","Quien despierta mi sueno?!");int r=battle(1);
      if(r==1){bossdone=1;save();ending2(1);}else if(r<0)gameover();}}
    else if(mapid==1&&tl=='N'){if(!bossdone)msg("Un sendero al este...","Primero vence al Guardian.");
-    else{fade(1);mapid=3;ppx=1*16;ppy=8*16;face=3;musicmode=0;fade(0);msg("Bosque Este","Capitulo 2: la Torre Sombra");}}
-   else if(mapid==3&&tl=='Y'){fade(1);mapid=4;ppx=14*16;ppy=17*16;face=0;musicmode=3;fade(0);msg("Torre Sombra","La Reina espera arriba...");}
+    else{warp(3,1,8,3,0);msg("Bosque Este","Capitulo 2: Torre Sombra");}}
+   else if(mapid==3&&tl=='Y'){warp(4,14,17,0,3);msg("Torre Sombra","La Reina espera arriba...");}
    else if(mapid==3&&tl=='J'){if(chest2done)msg("Cofre vacio.","");else{chest2done=1;bigpotions+=2;feathers+=1;gold+=250;if(gold>9999)gold=9999;beep(1568,9);
      msg("Cofre: 2 pociones G,","1 pluma y 250G!");save();}}
    else if(mapid==5&&tl=='J'){if(chest3done)msg("Cofre vacio.","");else{chest3done=1;bigpotions+=2;feathers+=1;gold+=400;if(gold>9999)gold=9999;beep(1568,9);
@@ -722,15 +743,7 @@ static void explore(void){
    else if(mapid==4&&tl=='Z'){if(boss2done)msg("La torre esta en paz.","Capitulo 2 completado!");
     else{msg("Reina Sombra:","El cristal sera mio!");int r=battle(2);
      if(r==1){boss2done=1;save();ending2(2);}else if(r<0)gameover();}}
-   else if(!mapid){for(int i=0;i<4;i++){int ddx=npcpx[i]-ppx,ddy=npcpy[i]-ppy;
-     if(ddx<22&&ddx>-22&&ddy<22&&ddy>-22&&NPCS[i].who==1){
-      if(queststage==0){queststage=1;questkills=0;msg("Lyra: Mision! Vence 6","enemigos y vuelve conmigo.");save();}
-      else if(queststage==1&&questkills>=6){queststage=2;gold+=300;if(gold>9999)gold=9999;feathers++;msg("Lyra: Lo lograron!","Premio: 300G y 1 pluma.");save();}
-      else if(queststage==1){char qb[36];qb[0]=0;scat(qb,"Lyra: Llevan ");ncat(qb,questkills);scat(qb," de 6 enemigos.");msg(qb,"Sigue asi!");}
-      else msg("Lyra: Gracias por la ayuda!","Eres la mejor, Aria.");
-      break;}
-     if(ddx<22&&ddx>-22&&ddy<22&&ddy>-22){draw_world(t);portrait(8,66,NPCS[i].who);box(56,116,176,40);
-      text_wrap(64,122,20,bossdone?NPC_DONE[i]:NPCS[i].line,RGB(31,31,31));flip();waitkey();break;}}}}
+  }
  }
 }
 static void title(void){
@@ -745,7 +758,7 @@ static void title(void){
   for(int i=0;i<7;i++){int cx=62+i*18;tri(cx,58+bob-(i%3)*6,12,26,RGB(10,24,30));px(cx+6,60+bob-(i%3)*6,RGB(31,31,31));}
   rect(0,140,240,20,RGB(6,12,20));for(int i=0;i<8;i++)line(i*34-(t%34),140,i*34-(t%34)+16,160,RGB(10,18,28));
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"GBA v1.6.0 - Capitulos 1 a 3",RGB(31,31,31));
+  ctext(50,"GBA v1.7.0 - Capitulos 1 a 3",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
   if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;

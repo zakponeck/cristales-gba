@@ -7,6 +7,16 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v1.7.0
+- **Estilo Pokemon GBA:** movimiento por casillas (giras con un toque, avanzas manteniendo; **B = correr**), NPCs que caminan casilla a casilla y encuentros por paso.
+- **Ciudad Aurora grande (40x28):** casas con techos rojo/azul/verde, vallas, estanque, jardin de flores y carteles (A para leerlos).
+- **Interiores:** entra por las puertas a la Posada, la Tienda y dos casas; habla con la posadera/tendero o con el mostrador; sal por el felpudo.
+- **Tiles redibujados** en estilo GBA (contornos, arboles, tejados, madera, mostradores, estanterias) y un bioma nuevo de interiores. Mapas de tamano variable, minimapa escalado.
+- `tools/make_maps.py` genera `src/maps.h`. Guardado `CCG5` sin cambios.
+
+## v1.6.1
+- **Interfaz sin texto cortado** (revisado con capturas en el emulador de pruebas): menu de batalla de 7 opciones (ya no se sale del cuadro), submenu de magia (nombres largos y costo se pisaban; nombres acortados a 11 letras), tienda con 12 articulos (la lista tapaba la linea de oro y Salir), pantalla de Equipo (objetos en dos lineas), minimapa, campamento de la posada, y varios mensajes que pasaban de 26 letras.
+
 ## v1.6.0
 - **Sprites reales en la ROM:** heroinas (4 direcciones x 2 frames), heroinas de
   batalla/titulo, retratos, 14 enemigos y atlas de tiles de 3 biomas, como datos
