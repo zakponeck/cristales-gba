@@ -331,10 +331,10 @@ static void drawmap(int frame){
 typedef struct{const char*name;int hp,mhp,atk,def,xp,gold,type,spd,status,sturn;}Enemy;
 static Enemy E[3];static int ne,bossfight;
 static const char*SPN[4][4]={
- {"Corte Luz","Hoja Veneno","Corte Doble","Aurora Final"},
- {"Chispa","Sueno Estelar","Nova Menor","Meteoro"},
+ {"Corte Luz","Hoja Veneno","Corte Doble","Aurora Fin"},
+ {"Chispa","Sueno Luna","Nova Menor","Meteoro"},
  {"Luz Sana","Purificar","Luz Mayor","Renacer Luz"},
- {"Flecha Luz","Flecha Aturdidora","Lluvia Menor","Flecha Celeste"}};
+ {"Flecha Luz","Flecha Rayo","Lluvia Mini","Flecha Sol"}};
 static const int SPC[4]={6,8,10,14};
 static const int SPLV[4]={1,3,5,8};
 static int spell_count(int hi){int n=0;for(int i=0;i<4;i++)if(H[hi].lv>=SPLV[i])n++;return n;}
@@ -365,8 +365,8 @@ static void battle_draw(int t,int selhero,int menu,int target,const char*log1){
  box(4,112,232,44);
  for(int i=0;i<4;i++){int x=10+(i%2)*82,y=116+(i/2)*15;text(x,y,H[i].name,selhero==i?RGB(31,28,10):RGB(31,31,31));
   char b[16];numstr(b,H[i].hp);text(x+44,y,b,RGB(20,31,20));bar(x,y+9,64,H[i].hp,H[i].mhp,RGB(10,26,10));}
- if(menu>=0){box(158,94,78,62);const char*it[7]={"Atacar","Magia","Especial","Objeto","Defender","Pareja","Huir"};
-  for(int i=0;i<7;i++)text(168,98+i*8,it[i],i==menu?RGB(31,28,8):RGB(31,31,31));text(160,98+menu*8,">",RGB(31,28,8));}
+ if(menu>=0){box(158,84,78,72);const char*it[7]={"Atacar","Magia","Especial","Objeto","Defender","Pareja","Huir"};
+  for(int i=0;i<7;i++)text(168,88+i*9,it[i],i==menu?RGB(31,28,8):RGB(31,31,31));text(160,88+menu*9,">",RGB(31,28,8));}
  else if(log1)text(10,148,log1,RGB(31,31,24));
 }
 static void fx(int x,int y,int kind){for(int f=0;f<18;f++){battle_draw(f,-1,-1,-1,0);
@@ -488,10 +488,10 @@ static int battle(int boss){
       char b[40];b[0]=0;scat(b,H[pick].name);scat(b," revive!");battle_msg(t,b);done=1;continue;}
      if(menu==1){int ns=spell_count(hi),sel2=0,cancel=0;
       while(1){poll();t++;if(HIT(K_U))sel2=(sel2+ns-1)%ns;if(HIT(K_D))sel2=(sel2+1)%ns;
-       battle_draw(t,hi,-1,target,0);box(118,86,118,70);
-       for(int i=0;i<ns;i++){text(136,92+i*14,SPN[hi][i],i==sel2?RGB(31,28,8):RGB(31,31,31));
-        char bb[10];bb[0]=0;ncat(bb,SPC[i]);scat(bb,"MP");text(206,92+i*14,bb,RGB(14,22,31));}
-       text(124,92+sel2*14,">",RGB(31,28,8));flip();
+       battle_draw(t,hi,-1,target,0);box(108,86,128,70);
+       for(int i=0;i<ns;i++){text(124,92+i*14,SPN[hi][i],i==sel2?RGB(31,28,8):RGB(31,31,31));
+        char bb[10];bb[0]=0;ncat(bb,SPC[i]);text(216,92+i*14,bb,RGB(14,22,31));}
+       text(114,92+sel2*14,">",RGB(31,28,8));flip();
        if(HIT(K_B)){cancel=1;break;}if(HIT(K_A))break;}
       if(cancel)continue;
       if(H[hi].mp<SPC[sel2]){battle_msg(t,"Sin MP!");continue;}
@@ -512,7 +512,7 @@ static int battle(int boss){
        if(st&&(!boss||rndn(100)<50)){E[target].status=st;E[target].sturn=3;scat(b," Estado!");}
        else if(st)scat(b," Resistio!");}
       battle_msg(t,b);continue;}
-     if(menu==5){if(affinity<2){battle_msg(t,"Pareja: afinidad 2+ (posada)");continue;}
+     if(menu==5){if(affinity<2){battle_msg(t,"Pareja: afinidad 2+");continue;}
       if(H[hi].mp<10){battle_msg(t,"Pareja cuesta 10 MP!");continue;}H[hi].mp-=10;
       int dmg2=H[hi].atk*4+affinity*8-E[target].def+rndn(12);fx(ex,ey,1);fx(ex,ey,3);hurt_enemy(target,dmg2);
       char b[48];b[0]=0;scat(b,"Ataque en pareja -");ncat(b,dmg2);battle_msg(t,b);done=1;continue;}
@@ -583,24 +583,24 @@ static void draw_world(int t){
 static void shop_menu(int inn){
  int sel=0;while(1){poll();
   for(int y=0;y<160;y++)rect(0,y,240,1,RGB(8,8,18+y/16));
-  box(14,14,212,130);ctext(20,inn?"POSADA AURORA":"TIENDA CRISTAL",RGB(31,28,12));
-  portrait(22,44,inn?2:1);
+  box(14,6,212,150);ctext(10,inn?"POSADA AURORA":"TIENDA CRISTAL",RGB(31,28,12));
+  portrait(22,40,inn?2:1);
   const char*it[12];int pr[12];
-  if(inn){it[0]="Dormir y curar";pr[0]=30;it[1]="Campamento afinidad";pr[1]=0;it[2]="Guardar partida";pr[2]=0;it[3]="Salir";pr[3]=0;}
-  else{it[0]="Pocion (+45 HP)";pr[0]=25;it[1]="Pocion grande";pr[1]=60;it[2]="Eter (+20 MP)";pr[2]=35;it[3]="Antidoto";pr[3]=20;it[4]="Pluma de vida";pr[4]=120;it[5]="Equipo cristal +1";pr[5]=250;it[6]="Arma Aria +1";pr[6]=300;it[7]="Arma Lyra +1";pr[7]=300;it[8]="Arma Sana +1";pr[8]=300;it[9]="Arma Kaede +1";pr[9]=300;it[10]="Guardar partida";pr[10]=0;it[11]="Salir";pr[11]=0;}
+  if(inn){it[0]="Dormir y curar";pr[0]=30;it[1]="Campamento";pr[1]=0;it[2]="Guardar partida";pr[2]=0;it[3]="Salir";pr[3]=0;}
+  else{it[0]="Pocion (+45 HP)";pr[0]=25;it[1]="Pocion grande";pr[1]=60;it[2]="Eter (+20 MP)";pr[2]=35;it[3]="Antidoto";pr[3]=20;it[4]="Pluma de vida";pr[4]=120;it[5]="Equipo cristal";pr[5]=250;it[6]="Arma Aria +1";pr[6]=300;it[7]="Arma Lyra +1";pr[7]=300;it[8]="Arma Sana +1";pr[8]=300;it[9]="Arma Kaede +1";pr[9]=300;it[10]="Guardar partida";pr[10]=0;it[11]="Salir";pr[11]=0;}
   int n=inn?4:12;
   if(HIT(K_U))sel=(sel+n-1)%n;if(HIT(K_D))sel=(sel+1)%n;
-  for(int i=0;i<n;i++){text(76,34+i*9,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
-   if(pr[i]){char b[12];numstr(b,pr[i]);text(198,34+i*9,b,RGB(31,24,8));}}
-  text(68,34+sel*9,">",RGB(31,28,8));
-  char b[40];numstr(b,gold);text(76,132,"Oro:",RGB(31,31,31));text(114,132,b,RGB(31,24,8));b[0]=0;scat(b,"Afin ");ncat(b,affinity);text(160,132,b,RGB(31,18,24));
+  for(int i=0;i<n;i++){text(76,22+i*10,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
+   if(pr[i]){char b[12];numstr(b,pr[i]);text(198,22+i*10,b,RGB(31,24,8));}}
+  text(68,22+sel*10,">",RGB(31,28,8));
+  char b[40];numstr(b,gold);text(76,142,"Oro:",RGB(31,31,31));text(114,142,b,RGB(31,24,8));b[0]=0;scat(b,"Afin ");ncat(b,affinity);text(160,142,b,RGB(31,18,24));
   flip();
   if(HIT(K_B))return;
   if(HIT(K_A)){if(sel==n-1)return;
    if(inn&&sel==0){if(gold>=30){gold-=30;for(int i=0;i<4;i++){H[i].hp=H[i].mhp;H[i].mp=H[i].mmp;H[i].status=0;H[i].sturn=0;}msg("Durmieron como reinas.","HP y MP restaurados!");}
     else msg("No tienes 30 de oro.","");continue;}
    if(inn&&sel==1){if(affinity>=10)msg("Afinidad al maximo!","Ataque en pareja listo.");
-    else{affinity++;const char*cd[4]={"Aria y Lyra rien bajo las estrellas.","Sana cura a Kaede y hablan del viaje.","Las cuatro comparten te y recuerdos.","Kaede promete cuidar a todas."};
+    else{affinity++;const char*cd[4]={"Aria y Lyra rien juntas.","Sana cura a Kaede.","Comparten te y recuerdos.","Kaede cuida a todas."};
      msg(cd[affinity%4],"Afinidad +1!");save();}continue;}
    if(!inn&&sel>=6&&sel<=9){int hi2=sel-6;if(heroequip[hi2]>=3)msg("Arma al maximo (Nv 3).","");
     else if(gold>=300){gold-=300;heroequip[hi2]++;H[hi2].atk+=3;H[hi2].def+=1;
@@ -629,7 +629,7 @@ static void ending2(int ch){
 }
 static void gameover(void){
  for(int y=0;y<160;y++)rect(0,y,240,1,RGB(10,4,10));
- ctext(60,"FIN DEL JUEGO",RGB(31,12,16));ctext(80,"Las waifus vuelven al pueblo...",RGB(31,31,31));flip();waitkey();
+ ctext(60,"FIN DEL JUEGO",RGB(31,12,16));ctext(80,"Las heroinas vuelven a casa",RGB(31,31,31));flip();waitkey();
  for(int i=0;i<4;i++){H[i].hp=H[i].mhp/2;H[i].mp=H[i].mmp/2;}gold=gold>50?gold-50:0;mapid=0;ppx=15*16;ppy=12*16;musicmode=0;}
 static void explore(void){
  ppx=15*16;ppy=12*16;face=1;
@@ -662,8 +662,8 @@ static void explore(void){
      u16 cc=solid(tt)?RGB(16,16,24):tt=='g'?RGB(8,24,10):tt=='W'?RGB(8,16,30):RGB(24,22,16);
      rect(45+tx2*5,16+ty2*5,5,5,cc);}
     rect(45+(ppx/16)*5,16+(ppy/16)*5,5,5,RGB(31,10,20));
-    ctext(122,boss3done?"Todo en paz.":boss2done?"Pista: sur del Bosque Este, Desierto Sol":bossdone?"Pista: este del campo, Torre Sombra":"Pista: norte del campo, la cueva",RGB(31,31,24));
-    ctext(136,queststage==1?"Mision Lyra: vence enemigos y vuelve":queststage==2?"Mision Lyra completada":"Habla con Lyra: mision secundaria",RGB(28,28,20));
+    ctext(122,boss3done?"Todo en paz.":boss2done?"Pista: Desierto Sol (sur)":bossdone?"Pista: Torre Sombra (este)":"Pista: la cueva (norte)",RGB(31,31,24));
+    ctext(136,queststage==1?"Lyra: vence enemigos, vuelve":queststage==2?"Mision Lyra completada":"Habla con Lyra (mision)",RGB(28,28,20));
     ctext(148,"SELECT o B para volver",RGB(24,24,28));flip();
     if(HIT(K_B)||HIT(K_SEL))break;}}
   if(HIT(K_START)){ /* pantalla de equipo: A usa Pocion, R usa Eter en la heroina elegida */
@@ -680,10 +680,10 @@ static void explore(void){
      bar(cx+50,cy+33,62,H[i].hp,H[i].mhp,RGB(10,26,10));
      b[0]=0;scat(b,"MP ");ncat(b,H[i].mp);scat(b,"/");ncat(b,H[i].mmp);text(cx+50,cy+40,b,RGB(14,22,31));
      bar(cx+50,cy+49,62,H[i].mp,H[i].mmp,RGB(10,18,30));}
-    {char b[48];b[0]=0;scat(b,"Poc ");ncat(b,potions);scat(b," Gde ");ncat(b,bigpotions);scat(b," Eter ");ncat(b,ethers);
-     scat(b," Ant ");ncat(b,antidotes);scat(b," Plu ");ncat(b,feathers);scat(b," Oro ");ncat(b,gold);
-     ctext(131,b,RGB(31,31,24));}
-    ctext(141,boss3done?"Capitulos completos!":boss2done?"Mision: Desierto Sol":bossdone?"Mision: Torre Sombra":"Mision: el Guardian",RGB(28,28,20));
+    {char b[48];b[0]=0;scat(b,"Pocion ");ncat(b,potions);scat(b,"  Grande ");ncat(b,bigpotions);scat(b,"  Eter ");ncat(b,ethers);
+     ctext(131,b,RGB(31,31,24));
+     b[0]=0;scat(b,"Antid ");ncat(b,antidotes);scat(b,"  Pluma ");ncat(b,feathers);scat(b,"  Oro ");ncat(b,gold);
+     ctext(141,b,RGB(31,31,24));}
     if(nt>0){nt--;ctext(151,note,RGB(20,31,20));}else ctext(151,"A Pocion R Eter L Antidoto B",RGB(24,24,28));
     flip();
     if(HIT(K_A)){if(potions<=0){note[0]=0;scat(note,"Sin pociones");nt=60;}
@@ -710,7 +710,7 @@ static void explore(void){
     else{msg("Guardian del Cristal:","Quien despierta mi sueno?!");int r=battle(1);
      if(r==1){bossdone=1;save();ending2(1);}else if(r<0)gameover();}}
    else if(mapid==1&&tl=='N'){if(!bossdone)msg("Un sendero al este...","Primero vence al Guardian.");
-    else{fade(1);mapid=3;ppx=1*16;ppy=8*16;face=3;musicmode=0;fade(0);msg("Bosque Este","Capitulo 2: la Torre Sombra");}}
+    else{fade(1);mapid=3;ppx=1*16;ppy=8*16;face=3;musicmode=0;fade(0);msg("Bosque Este","Capitulo 2: Torre Sombra");}}
    else if(mapid==3&&tl=='Y'){fade(1);mapid=4;ppx=14*16;ppy=17*16;face=0;musicmode=3;fade(0);msg("Torre Sombra","La Reina espera arriba...");}
    else if(mapid==3&&tl=='J'){if(chest2done)msg("Cofre vacio.","");else{chest2done=1;bigpotions+=2;feathers+=1;gold+=250;if(gold>9999)gold=9999;beep(1568,9);
      msg("Cofre: 2 pociones G,","1 pluma y 250G!");save();}}
@@ -727,7 +727,7 @@ static void explore(void){
       if(queststage==0){queststage=1;questkills=0;msg("Lyra: Mision! Vence 6","enemigos y vuelve conmigo.");save();}
       else if(queststage==1&&questkills>=6){queststage=2;gold+=300;if(gold>9999)gold=9999;feathers++;msg("Lyra: Lo lograron!","Premio: 300G y 1 pluma.");save();}
       else if(queststage==1){char qb[36];qb[0]=0;scat(qb,"Lyra: Llevan ");ncat(qb,questkills);scat(qb," de 6 enemigos.");msg(qb,"Sigue asi!");}
-      else msg("Lyra: Gracias por la ayuda!","Eres la mejor, Aria.");
+      else msg("Lyra: Gracias por todo!","Eres la mejor, Aria.");
       break;}
      if(ddx<22&&ddx>-22&&ddy<22&&ddy>-22){draw_world(t);portrait(8,66,NPCS[i].who);box(56,116,176,40);
       text_wrap(64,122,20,bossdone?NPC_DONE[i]:NPCS[i].line,RGB(31,31,31));flip();waitkey();break;}}}}
@@ -745,7 +745,7 @@ static void title(void){
   for(int i=0;i<7;i++){int cx=62+i*18;tri(cx,58+bob-(i%3)*6,12,26,RGB(10,24,30));px(cx+6,60+bob-(i%3)*6,RGB(31,31,31));}
   rect(0,140,240,20,RGB(6,12,20));for(int i=0;i<8;i++)line(i*34-(t%34),140,i*34-(t%34)+16,160,RGB(10,18,28));
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"GBA v1.6.0 - Capitulos 1 a 3",RGB(31,31,31));
+  ctext(50,"GBA v1.6.1 - Capitulos 1 a 3",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
   if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;

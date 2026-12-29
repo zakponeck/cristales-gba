@@ -7,6 +7,9 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v1.6.1
+- **Interfaz sin texto cortado** (revisado con capturas en el emulador de pruebas): menu de batalla de 7 opciones (ya no se sale del cuadro), submenu de magia (nombres largos y costo se pisaban; nombres acortados a 11 letras), tienda con 12 articulos (la lista tapaba la linea de oro y Salir), pantalla de Equipo (objetos en dos lineas), minimapa, campamento de la posada, y varios mensajes que pasaban de 26 letras.
+
 ## v1.6.0
 - **Sprites reales en la ROM:** heroinas (4 direcciones x 2 frames), heroinas de
   batalla/titulo, retratos, 14 enemigos y atlas de tiles de 3 biomas, como datos
