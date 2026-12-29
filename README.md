@@ -1,0 +1,8 @@
+# Cristales del Cielo GBA
+RPG por turnos original para Game Boy Advance, hecho por zakponeck.
+Ciudad Aurora explorable estilo Pokemon/FF clasico: camina con scroll suave,
+NPCs que se mueven, posada, tienda, campo con hierba alta, batallas por
+turnos con 4 waifus (Aria, Lyra, Sana, Kaede), jefe Guardian del Cristal
+y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
+Compilar: ./build.sh (clang armv4t + ld.lld). Creditos: zakponeck,
+vargvikernes05@gmail.com. 100% original.
