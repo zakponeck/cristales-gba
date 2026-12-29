@@ -28,7 +28,7 @@ check(t.peek('mapid')==0 and t.peek('gold')==120,'partida nueva en el pueblo con
 # posada: la puerta debe ser alcanzable y permitir guardar
 t.poke('ppx',5*16); t.poke('ppy',6*16-4); t.poke('face',0); t.go(3); t.go(3,U); t.go(4); t.tap(A,8)
 t.tap(D,4); t.tap(A,10); t.tap(A,10); t.tap(B,10)
-sram=t.g.sram(); check(bytes(sram[:4])==b'CCG2','la posada guarda la partida (formato CCG2)')
+sram=t.g.sram(); check(bytes(sram[:4])==b'CCG3','la posada guarda la partida (formato CCG3)')
 # campo: encuentro aleatorio en la hierba
 t.poke('mapid',1); t.poke('ppx',9*16); t.poke('ppy',1*16); t.go(3)
 bat=False
@@ -36,6 +36,7 @@ for _ in range(120):
     t.go(14,R); t.go(14,L)
     if t.peek('musicmode')==1: bat=True; break
 check(bat,'la hierba del campo provoca batallas')
+check(t.peek('battles')>=1,'contador de batallas en SRAM')
 # Continuar desde la SRAM guardada
 u=T(sram=bytes(sram)); u.go(10); u.tap(D,4); u.tap(A,10); u.go(40)
 check(u.peek('gold')==120,'Continuar carga la partida guardada')

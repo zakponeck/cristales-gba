@@ -8,7 +8,7 @@ static u16 *BB=(u16*)0x02000000;
 #include "font.h"
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
 static u32 rng=1234567;
-static int gframe,musicmode,chestdone,shake;
+static int gframe,musicmode,chestdone,shake,playframes;
 static const unsigned short NOTES[16]={1046,1175,1319,1397,1568,1760,1976,2093,1568,1760,2093,1760,1568,1397,1319,1175};
 static void snd_init(void){*(volatile u16*)0x04000084=0x0080;*(volatile u16*)0x04000080=0xFF77;*(volatile u16*)0x04000082=0xFF02;}
 static void beep(int hz,int vol){int f=2048-(131072/hz);if(f<0)f=0;if(f>2047)f=2047;
@@ -21,7 +21,7 @@ static void fade(int out){*(volatile u16*)0x04000050=0x00FF;for(int i=0;i<=16;i+
 static u32 rnd(void){rng=rng*1664525+1013904223;return rng>>16;}
 static int rndn(int n){return rnd()%n;}
 static void vsync(void){while(REG_VCOUNT>=160);while(REG_VCOUNT<160);}
-static void flip(void){gframe++;music_tick();vsync();
+static void flip(void){gframe++;playframes++;music_tick();vsync();
  *(volatile u32*)0x040000D4=(u32)BB; *(volatile u32*)0x040000D8=0x06000000;
  *(volatile u32*)0x040000DC=0x84000000|19200;}
 static void px(int x,int y,u16 c){if(x>=0&&x<240&&y>=0&&y<160)BB[y*240+x]=c;}
@@ -68,34 +68,42 @@ static void box(int x,int y,int w,int h){rect(x,y,w,h,RGB(4,6,18));frame(x,y,w,h
  px(x+4,y+4,RGB(31,10,20));px(x+w-5,y+4,RGB(10,25,31));px(x+4,y+h-5,RGB(10,25,31));px(x+w-5,y+h-5,RGB(31,10,20));}
 static void msg(const char*a,const char*b){box(8,116,224,40);text(16,124,a,RGB(31,31,31));if(b)text(16,136,b,RGB(28,28,20));flip();waitkey();}
 /* heroes */
-typedef struct{const char*name,*cls,*esp;int hp,mhp,mp,mmp,atk,def,lv,xp;u16 hair,dress,acc;}Hero;
+typedef struct{const char*name,*cls,*esp;int hp,mhp,mp,mmp,atk,def,lv,xp,spd,status,sturn,defending;u16 hair,dress,acc;}Hero;
 static Hero H[4];
-static int gold,potions,ethers,bossdone,mapid,pxx,pyy,dir,steps;
+static int gold,potions,ethers,antidotes,bigpotions,feathers,bossdone,mapid,pxx,pyy,dir,steps,battles;
 static void newgame(void){
  const char*nm[4]={"Aria","Lyra","Sana","Kaede"};const char*cl[4]={"Espadachina","Maga","Sanadora","Arquera"};
  const char*es[4]={"Corte Aurora","Nova Estelar","Luz Renaciente","Lluvia de Flechas"};
  u16 hair[4]={RGB(31,18,22),RGB(12,10,28),RGB(31,26,14),RGB(8,22,14)};
  u16 dr[4]={RGB(26,6,12),RGB(10,8,26),RGB(28,28,30),RGB(6,18,10)};
  u16 ac[4]={RGB(31,24,8),RGB(10,25,31),RGB(31,14,20),RGB(31,20,6)};
- int hp[4]={62,44,50,52},mp[4]={18,34,30,20},at[4]={15,11,9,13},df[4]={7,4,5,6};
+ int hp[4]={62,44,50,52},mp[4]={18,34,30,20},at[4]={15,11,9,13},df[4]={7,4,5,6},sp[4]={12,9,10,14};
  for(int i=0;i<4;i++){H[i].name=nm[i];H[i].cls=cl[i];H[i].esp=es[i];H[i].hp=H[i].mhp=hp[i];H[i].mp=H[i].mmp=mp[i];
-  H[i].atk=at[i];H[i].def=df[i];H[i].lv=1;H[i].xp=0;H[i].hair=hair[i];H[i].dress=dr[i];H[i].acc=ac[i];}
- gold=120;potions=3;ethers=2;bossdone=0;chestdone=0;mapid=0;pxx=15;pyy=12;dir=1;steps=0;}
+  H[i].atk=at[i];H[i].def=df[i];H[i].spd=sp[i];H[i].status=0;H[i].sturn=0;H[i].defending=0;H[i].lv=1;H[i].xp=0;H[i].hair=hair[i];H[i].dress=dr[i];H[i].acc=ac[i];}
+ gold=120;potions=3;ethers=2;antidotes=1;bigpotions=0;feathers=0;bossdone=0;chestdone=0;mapid=0;pxx=15;pyy=12;dir=1;steps=0;battles=0;playframes=0;}
 /* save SRAM */
-static void save(void){u8 b[96];for(int i=0;i<96;i++)b[i]=0;b[0]='C';b[1]='C';b[2]='G';b[3]='2';
+static void save(void){u8 b[128];for(int i=0;i<128;i++)b[i]=0;b[0]='C';b[1]='C';b[2]='G';b[3]='3';
  int o=4;for(int i=0;i<4;i++){b[o++]=H[i].lv;
   b[o++]=H[i].hp&255;b[o++]=H[i].hp>>8;b[o++]=H[i].mhp&255;b[o++]=H[i].mhp>>8;
   b[o++]=H[i].mp&255;b[o++]=H[i].mp>>8;b[o++]=H[i].mmp&255;b[o++]=H[i].mmp>>8;
   b[o++]=H[i].atk;b[o++]=H[i].def;b[o++]=H[i].xp&255;b[o++]=H[i].xp>>8;}
  b[o++]=gold&255;b[o++]=gold>>8;b[o++]=potions;b[o++]=ethers;b[o++]=bossdone;b[o++]=chestdone;
- for(int i=0;i<96;i++)SRAM[i]=b[i];}
+ b[o++]=antidotes;b[o++]=bigpotions;b[o++]=feathers;
+ for(int k=0;k<4;k++)b[o++]=(steps>>(k*8))&255;
+ b[o++]=battles&255;b[o++]=battles>>8;
+ for(int k=0;k<4;k++)b[o++]=(playframes>>(k*8))&255;
+ for(int i=0;i<128;i++)SRAM[i]=b[i];}
 static int load(void){
  if(SRAM[0]!='C'||SRAM[1]!='C'||SRAM[2]!='G')return 0;
- if(SRAM[3]=='2'){newgame();int o=4;
+ if(SRAM[3]=='3'||SRAM[3]=='2'){newgame();int o=4;
   for(int i=0;i<4;i++){H[i].lv=SRAM[o++];H[i].hp=SRAM[o]|(SRAM[o+1]<<8);o+=2;H[i].mhp=SRAM[o]|(SRAM[o+1]<<8);o+=2;
    H[i].mp=SRAM[o]|(SRAM[o+1]<<8);o+=2;H[i].mmp=SRAM[o]|(SRAM[o+1]<<8);o+=2;
    H[i].atk=SRAM[o++];H[i].def=SRAM[o++];H[i].xp=SRAM[o]|(SRAM[o+1]<<8);o+=2;}
-  gold=SRAM[o]|(SRAM[o+1]<<8);o+=2;potions=SRAM[o++];ethers=SRAM[o++];bossdone=SRAM[o++];chestdone=SRAM[o];}
+  gold=SRAM[o]|(SRAM[o+1]<<8);o+=2;potions=SRAM[o++];ethers=SRAM[o++];bossdone=SRAM[o++];chestdone=SRAM[o++];
+  if(SRAM[3]=='3'){antidotes=SRAM[o++];bigpotions=SRAM[o++];feathers=SRAM[o++];
+   steps=0;for(int k=0;k<4;k++)steps|=SRAM[o++]<<(k*8);
+   battles=SRAM[o]|(SRAM[o+1]<<8);o+=2;
+   playframes=0;for(int k=0;k<4;k++)playframes|=SRAM[o++]<<(k*8);}}
  else if(SRAM[3]=='1'){newgame();int o=4; /* formato v1.0/v1.1 (campos de 8 bits) */
   for(int i=0;i<4;i++){H[i].lv=SRAM[o++];H[i].hp=SRAM[o++];H[i].mhp=SRAM[o++];H[i].mp=SRAM[o++];H[i].mmp=SRAM[o++];H[i].atk=SRAM[o++];H[i].def=SRAM[o++];H[i].xp=SRAM[o++];}
   gold=SRAM[o]|(SRAM[o+1]<<8);o+=2;potions=SRAM[o++];ethers=SRAM[o++];bossdone=SRAM[o++];chestdone=SRAM[o];}
@@ -247,8 +255,16 @@ static void drawmap(int frame){
  char b[24];numstr(b,gold);text(112,9,b,RGB(31,24,8));text(140,9,"G",RGB(31,24,8));
 }
 /* battle */
-typedef struct{const char*name;int hp,mhp,atk,def,xp,gold,type;}Enemy;
+typedef struct{const char*name;int hp,mhp,atk,def,xp,gold,type,spd,status,sturn;}Enemy;
 static Enemy E[3];static int ne,bossfight;
+static const char*SPN[4][4]={
+ {"Corte Luz","Hoja Veneno","Corte Doble","Aurora Final"},
+ {"Chispa","Sueno Estelar","Nova Menor","Meteoro"},
+ {"Luz Sana","Purificar","Luz Mayor","Renacer Luz"},
+ {"Flecha Luz","Flecha Aturdidora","Lluvia Menor","Flecha Celeste"}};
+static const int SPC[4]={6,8,10,14};
+static const int SPLV[4]={1,3,5,8};
+static int spell_count(int hi){int n=0;for(int i=0;i<4;i++)if(H[hi].lv>=SPLV[i])n++;return n;}
 static void enemy_draw(int x,int y,int type,int t){
  ellip(x+16,y+34,15,3,RGB(2,6,4));
  if(type==0){ellip(x+16,y+24,14,11,RGB(10,24,30));ellip(x+12,y+19,6,4,RGB(20,30,31));circ(x+11,y+23,2,RGB(4,4,10));circ(x+21,y+23,2,RGB(4,4,10));tri(x+12,y+2,8,12,RGB(18,30,31));}
@@ -265,21 +281,25 @@ static void battle_bg(int t){
  for(int i=0;i<5;i++){int mx=i*56-((t/4)%56);tri(mx,44,64,42,RGB(10,12,24));tri(mx+22,44,20,14,RGB(24,26,30));}
  for(int i=0;i<6;i++){int mx=i*48-((t/2)%48);tri(mx,66,52,34,RGB(8,16,16));}
  rect(0,98,240,62,RGB(7,18,9));
- for(int i=0;i<7;i++)rect(0,102+i*9,240,2,RGB(9,22,11)); /* pseudo Mode7 ground stripes */
+ for(int i=0;i<7;i++)rect(0,102+i*9,240,2,RGB(9,22,11));
  for(int i=0;i<26;i++){int gx=(i*37)%240,gy=104+(i*23)%50;px(gx,gy,RGB(31,20,24));px(gx+2,gy+1,RGB(31,27,10));}
 }
 static void bar(int x,int y,int w,int v,int mx,u16 c){rect(x,y,w,5,RGB(6,6,10));int f=mx?w*v/mx:0;if(f<0)f=0;if(f>w)f=w;rect(x,y,f,5,c);frame(x,y,w,5,RGB(24,24,24));}
+static const char*status_tag(int st){return st==1?"VEN":st==2?"Zzz":st==3?"ATUR":"";}
 static void battle_draw(int t,int selhero,int menu,int target,const char*log1){
  battle_bg(t);
  for(int i=0;i<ne;i++){if(E[i].hp<=0)continue;int ex=18+(i%2)*44,ey=34+i*30;enemy_draw(ex,ey,E[i].type,t+i*5);
-  bar(ex,ey-8,34,E[i].hp,E[i].mhp,RGB(28,8,8));if(menu>=0&&target==i)text(ex+12,ey-18,"v",RGB(31,28,8));}
+  bar(ex,ey-8,34,E[i].hp,E[i].mhp,RGB(28,8,8));if(E[i].status)text(ex,ey-18,status_tag(E[i].status),RGB(20,31,14));
+  if(menu>=0&&target==i)text(ex+24,ey-18,"v",RGB(31,28,8));}
  for(int i=0;i<4;i++){int hx=176+(i%2)*30,hy=22+i*24;if(H[i].hp>0)girl(hx,hy,i,1,t+i*4);
+  if(H[i].status&&H[i].hp>0)text(hx-4,hy-8,status_tag(H[i].status),RGB(20,31,14));
+  if(H[i].defending&&H[i].hp>0)text(hx+22,hy+8,"D",RGB(14,24,31));
   if(selhero==i)text(hx-12,hy+16,">",RGB(31,28,8));}
  box(4,112,232,44);
  for(int i=0;i<4;i++){int x=10+(i%2)*82,y=116+(i/2)*15;text(x,y,H[i].name,selhero==i?RGB(31,28,10):RGB(31,31,31));
   char b[16];numstr(b,H[i].hp);text(x+44,y,b,RGB(20,31,20));bar(x,y+9,64,H[i].hp,H[i].mhp,RGB(10,26,10));}
- if(menu>=0){box(158,104,78,52);const char*it[5]={"Atacar","Magia","Especial","Objeto","Huir"};
-  for(int i=0;i<5;i++)text(168,108+i*9,it[i],i==menu?RGB(31,28,8):RGB(31,31,31));text(160,108+menu*9,">",RGB(31,28,8));}
+ if(menu>=0){box(158,98,78,58);const char*it[6]={"Atacar","Magia","Especial","Objeto","Defender","Huir"};
+  for(int i=0;i<6;i++)text(168,102+i*9,it[i],i==menu?RGB(31,28,8):RGB(31,31,31));text(160,102+menu*9,">",RGB(31,28,8));}
  else if(log1)text(10,148,log1,RGB(31,31,24));
 }
 static void fx(int x,int y,int kind){for(int f=0;f<18;f++){battle_draw(f,-1,-1,-1,0);
@@ -290,70 +310,171 @@ static void fx(int x,int y,int kind){for(int f=0;f<18;f++){battle_draw(f,-1,-1,-
  flip();}}
 static void show_dmg(int x,int y,int v,u16 c){char b[12];numstr(b,v);beep(220,8);
  for(int f=0;f<22;f++){battle_draw(f,-1,-1,-1,0);text2(x+8,y-f/2,b,c,1);flip();}}
+static void battle_msg(int t,const char*m){battle_draw(t,-1,-1,-1,m);flip();waitkey();}
 static int alive_enemies(void){int n=0;for(int i=0;i<ne;i++)if(E[i].hp>0)n++;return n;}
 static int alive_heroes(void){int n=0;for(int i=0;i<4;i++)if(H[i].hp>0)n++;return n;}
-static int lvup[4];
+static int lvup[4];static int learned[4];
 static void gain_xp(int xp,int g){gold+=g;if(gold>9999)gold=9999;
- for(int i=0;i<4;i++){lvup[i]=0;if(H[i].hp<=0)continue;H[i].xp+=xp;
-  while(H[i].lv<40&&H[i].xp>=H[i].lv*30){H[i].xp-=H[i].lv*30;H[i].lv++;H[i].mhp+=8;H[i].hp+=8;H[i].mmp+=3;H[i].mp+=3;H[i].atk+=2;H[i].def+=1;lvup[i]=H[i].lv;}}}
+ for(int i=0;i<4;i++){lvup[i]=0;learned[i]=-1;if(H[i].hp<=0)continue;H[i].xp+=xp;int old=H[i].lv;
+  while(H[i].lv<40&&H[i].xp>=H[i].lv*30){H[i].xp-=H[i].lv*30;H[i].lv++;H[i].mhp+=8;H[i].hp+=8;H[i].mmp+=3;H[i].mp+=3;H[i].atk+=2;H[i].def+=1;lvup[i]=H[i].lv;}
+  for(int k=1;k<4;k++)if(old<SPLV[k]&&H[i].lv>=SPLV[k])learned[i]=k;}}
+static void hurt_enemy(int ei,int dmg){if(dmg<1)dmg=1;E[ei].hp-=dmg;if(E[ei].hp<0)E[ei].hp=0;
+ show_dmg(18+(ei%2)*44,20+ei*30,dmg,RGB(31,28,10));}
+static void hurt_all_enemies(int base,int hi){for(int i=0;i<ne;i++)if(E[i].hp>0){
+  fx(18+(i%2)*44,34+i*30,hi==3?3:1);hurt_enemy(i,base-E[i].def+rndn(10));}}
+static void heal_all(int v,int cure){for(int i=0;i<4;i++)if(H[i].hp>0){H[i].hp+=v;if(H[i].hp>H[i].mhp)H[i].hp=H[i].mhp;
+  if(cure){H[i].status=0;H[i].sturn=0;}}fx(190,50,2);}
+/* devuelve 1 si puede actuar, 0 si pierde el turno */
+static int hero_status_turn(int hi,int t){
+ if(H[hi].status==1){int d=5+H[hi].lv;H[hi].hp-=d;if(H[hi].hp<0)H[hi].hp=0;
+  show_dmg(176+(hi%2)*30,8+hi*24,d,RGB(16,28,10));
+  char b[40];b[0]=0;scat(b,H[hi].name);scat(b," sufre veneno!");battle_msg(t,b);
+  if(H[hi].hp<=0)return 0;if(--H[hi].sturn<=0)H[hi].status=0;}
+ else if(H[hi].status==2){char b[40];b[0]=0;scat(b,H[hi].name);scat(b," esta dormida...");battle_msg(t,b);
+  if(--H[hi].sturn<=0||rndn(100)<35){H[hi].status=0;H[hi].sturn=0;}return 0;}
+ else if(H[hi].status==3){char b[40];b[0]=0;scat(b,H[hi].name);scat(b," esta aturdida!");battle_msg(t,b);
+  H[hi].status=0;H[hi].sturn=0;return 0;}
+ return 1;}
+static int enemy_status_turn(int ei,int t){
+ if(E[ei].status==1){int d=8;E[ei].hp-=d;if(E[ei].hp<0)E[ei].hp=0;
+  show_dmg(18+(ei%2)*44,20+ei*30,d,RGB(16,28,10));
+  char b[44];b[0]=0;scat(b,E[ei].name);scat(b," sufre veneno!");battle_msg(t,b);
+  if(E[ei].hp<=0)return 0;if(--E[ei].sturn<=0)E[ei].status=0;}
+ else if(E[ei].status==2){char b[44];b[0]=0;scat(b,E[ei].name);scat(b," duerme...");battle_msg(t,b);
+  if(--E[ei].sturn<=0||rndn(100)<35){E[ei].status=0;E[ei].sturn=0;}return 0;}
+ else if(E[ei].status==3){char b[44];b[0]=0;scat(b,E[ei].name);scat(b," esta aturdido!");battle_msg(t,b);
+  E[ei].status=0;E[ei].sturn=0;return 0;}
+ return 1;}
 static int battle(int boss){
- bossfight=boss;musicmode=1;fade(0);
+ bossfight=boss;battles++;musicmode=1;fade(0);
+ for(int i=0;i<4;i++){H[i].status=0;H[i].sturn=0;H[i].defending=0;}
  const char*en[5]={"Slime Cristal","Murcielago Nube","Golem","Zorro Igneo","Hada Sombria"};
- int ehp[5]={30,24,58,38,34},eat[5]={9,11,13,14,12},edf[5]={2,1,6,3,2},exp_[5]={14,16,26,22,24},eg[5]={18,22,34,30,28};
- if(boss){ne=1;E[0].name="Guardian del Cristal";E[0].hp=E[0].mhp=260;E[0].atk=17;E[0].def=7;E[0].xp=160;E[0].gold=300;E[0].type=5;}
- else{ne=1+rndn(3);for(int i=0;i<ne;i++){int ty=mapid==2?2+rndn(3):rndn(5);int sc=1+(H[0].lv-1)/2;E[i].name=en[ty];E[i].hp=E[i].mhp=ehp[ty]*sc;E[i].atk=eat[ty]+H[0].lv-1;E[i].def=edf[ty];E[i].xp=exp_[ty];E[i].gold=eg[ty];E[i].type=ty;}}
- int t=0;char logb[48]="Aparecieron enemigos!";
-  while(1){
-  /* hero turns */
-  for(int hi=0;hi<4;hi++){if(H[hi].hp<=0||!alive_enemies())continue;
-   int menu=0,target=0;while(E[target].hp<=0)target++;
-   while(1){poll();t++;
-    if(HIT(K_U))menu=(menu+4)%5;if(HIT(K_D))menu=(menu+1)%5;
-    if(HIT(K_L)||HIT(K_R)){do{target=(target+1)%ne;}while(E[target].hp<=0);}
-    battle_draw(t,hi,menu,target,0);flip();
-    if(HIT(K_A))break;}
-   if(menu==4){if(boss){battle_draw(t,-1,-1,-1,"No puedes huir del jefe!");flip();waitkey();hi--;continue;}
-    if(rndn(100)<70){battle_draw(t,-1,-1,-1,"Escaparon!");flip();waitkey();musicmode=mapid==2?3:0;return 0;}
-    battle_draw(t,-1,-1,-1,"No pudieron escapar!");flip();waitkey();continue;}
-   if(menu==3){int sel2=0,cancel=0;
-    while(1){poll();t++;if(HIT(K_U)||HIT(K_D))sel2^=1;
-     battle_draw(t,hi,-1,-1,0);box(150,66,86,34);
-     char b1[20]="Pocion x",b2[20]="Eter x";ncat(b1,potions);ncat(b2,ethers);
-     text(168,72,b1,sel2==0?RGB(31,28,8):RGB(31,31,31));text(168,84,b2,sel2==1?RGB(31,28,8):RGB(31,31,31));
-     text(156,72+sel2*12,">",RGB(31,28,8));flip();
-     if(HIT(K_B)){cancel=1;break;}if(HIT(K_A))break;}
-    if(cancel){hi--;continue;}
-    if(sel2==0){if(potions>0){potions--;H[hi].hp+=45;if(H[hi].hp>H[hi].mhp)H[hi].hp=H[hi].mhp;fx(190,40+hi*24,2);
-      battle_draw(t,-1,-1,-1,"Pocion usada: +45 HP");flip();waitkey();}
-     else{battle_draw(t,-1,-1,-1,"Sin pociones!");flip();waitkey();hi--;}continue;}
-    if(ethers>0){ethers--;H[hi].mp+=20;if(H[hi].mp>H[hi].mmp)H[hi].mp=H[hi].mmp;fx(190,40+hi*24,2);
-     battle_draw(t,-1,-1,-1,"Eter usado: +20 MP");flip();waitkey();}
-    else{battle_draw(t,-1,-1,-1,"Sin eteres!");flip();waitkey();hi--;}continue;}
-   int dmg=0;int ex=18+(target%2)*44,ey=34+target*30;
-   if(menu==0){dmg=H[hi].atk*2-E[target].def+rndn(8);fx(ex,ey,0);}
-   if(menu==1){if(H[hi].mp<6){battle_draw(t,-1,-1,-1,"Sin MP!");flip();waitkey();hi--;continue;}H[hi].mp-=6;dmg=H[hi].atk*2+14-E[target].def+rndn(10);fx(ex,ey,1);}
-   if(menu==2){if(H[hi].mp<12){battle_draw(t,-1,-1,-1,"Especial cuesta 12 MP!");flip();waitkey();hi--;continue;}H[hi].mp-=12;
-    if(hi==2){for(int i=0;i<4;i++){H[i].hp+=38;if(H[i].hp>H[i].mhp)H[i].hp=H[i].mhp;}fx(190,50,2);
-     battle_draw(t,-1,-1,-1,"Luz Renaciente cura a todas");flip();waitkey();continue;}
-    dmg=H[hi].atk*3+18-E[target].def+rndn(12);fx(ex,ey,hi==3?3:1);}
-   if(rndn(100)<12){dmg=dmg*3/2;}
-   if(dmg<1)dmg=1;E[target].hp-=dmg;show_dmg(ex,ey-14,dmg,RGB(31,28,10));
-   char b[48];int o=0;const char*nm=H[hi].name;while(nm[o]){b[o]=nm[o];o++;}b[o++]=' ';b[o++]='-';char nb[12];numstr(nb,dmg);
-   for(int i=0;nb[i];i++)b[o++]=nb[i];b[o]=0;
-   battle_draw(t,-1,-1,-1,b);flip();waitkey();
-   if(!alive_enemies())break;}
+ int ehp[5]={30,24,58,38,34},eat[5]={9,11,13,14,12},edf[5]={2,1,6,3,2},exp_[5]={14,16,26,22,24},eg[5]={18,22,34,30,28},esp[5]={7,15,6,13,11};
+ if(boss){ne=1;E[0].name="Guardian del Cristal";E[0].hp=E[0].mhp=260;E[0].atk=17;E[0].def=7;E[0].xp=160;E[0].gold=300;E[0].type=5;E[0].spd=10;E[0].status=0;E[0].sturn=0;}
+ else{ne=1+rndn(3);for(int i=0;i<ne;i++){int ty=mapid==2?2+rndn(3):rndn(5);int sc=1+(H[0].lv-1)/2;E[i].name=en[ty];E[i].hp=E[i].mhp=ehp[ty]*sc;E[i].atk=eat[ty]+H[0].lv-1;E[i].def=edf[ty];E[i].xp=exp_[ty];E[i].gold=eg[ty];E[i].type=ty;E[i].spd=esp[ty];E[i].status=0;E[i].sturn=0;}}
+ int t=0;
+ while(1){
+  /* orden de turno por velocidad: 0-3 heroinas, 4-6 enemigos */
+  int order[7],spd[7],na=0;
+  for(int i=0;i<4;i++)if(H[i].hp>0){order[na]=i;spd[na]=H[i].spd+H[i].lv;na++;}
+  for(int i=0;i<ne;i++)if(E[i].hp>0){order[na]=4+i;spd[na]=E[i].spd;na++;}
+  for(int i=0;i<na;i++)for(int j=i+1;j<na;j++)if(spd[j]>spd[i]){int a=order[i];order[i]=order[j];order[j]=a;a=spd[i];spd[i]=spd[j];spd[j]=a;}
+  for(int ai=0;ai<na;ai++){
+   if(!alive_enemies()||!alive_heroes())break;
+   int actor=order[ai];
+   if(actor<4){int hi=actor;if(H[hi].hp<=0)continue;H[hi].defending=0;
+    if(!hero_status_turn(hi,t))continue;
+    int done=0;
+    while(!done){
+     int menu=0,target=0;while(target<ne&&E[target].hp<=0)target++;if(target>=ne)break;
+     while(1){poll();t++;
+      if(HIT(K_U))menu=(menu+5)%6;if(HIT(K_D))menu=(menu+1)%6;
+      if(HIT(K_L)||HIT(K_R)){do{target=(target+1)%ne;}while(E[target].hp<=0);}
+      battle_draw(t,hi,menu,target,0);flip();
+      if(HIT(K_A))break;}
+     int ex=18+(target%2)*44,ey=34+target*30;
+     if(menu==5){if(boss){battle_msg(t,"No puedes huir del jefe!");continue;}
+      if(rndn(100)<70){battle_msg(t,"Escaparon!");musicmode=mapid==2?3:0;return 0;}
+      battle_msg(t,"No pudieron escapar!");done=1;continue;}
+     if(menu==4){H[hi].defending=1;char b[40];b[0]=0;scat(b,H[hi].name);scat(b," se defiende.");battle_msg(t,b);done=1;continue;}
+     if(menu==3){int sel2=0,cancel=0;const char*inm[5]={"Pocion x","Pocion G x","Eter x","Antidoto x","Pluma x"};
+      int inv[5];inv[0]=potions;inv[1]=bigpotions;inv[2]=ethers;inv[3]=antidotes;inv[4]=feathers;
+      while(1){poll();t++;if(HIT(K_U))sel2=(sel2+4)%5;if(HIT(K_D))sel2=(sel2+1)%5;
+       battle_draw(t,hi,-1,-1,0);box(138,82,98,74);
+       for(int i=0;i<5;i++){char bb[24];bb[0]=0;scat(bb,inm[i]);ncat(bb,inv[i]);
+        text(156,88+i*13,bb,i==sel2?RGB(31,28,8):RGB(31,31,31));}
+       text(144,88+sel2*13,">",RGB(31,28,8));flip();
+       if(HIT(K_B)){cancel=1;break;}if(HIT(K_A))break;}
+      if(cancel)continue;
+      if(sel2==0||sel2==1){int heal=sel2?110:45;
+       if(!(sel2?bigpotions:potions)){battle_msg(t,"Sin pociones!");continue;}
+       if(H[hi].hp>=H[hi].mhp){battle_msg(t,"Ya tiene el HP lleno");continue;}
+       if(sel2)bigpotions--;else potions--;
+       H[hi].hp+=heal;if(H[hi].hp>H[hi].mhp)H[hi].hp=H[hi].mhp;fx(190,40+hi*24,2);
+       battle_msg(t,sel2?"Pocion grande: +110 HP":"Pocion usada: +45 HP");done=1;continue;}
+      if(sel2==2){if(ethers<=0){battle_msg(t,"Sin eteres!");continue;}
+       if(H[hi].mp>=H[hi].mmp){battle_msg(t,"Ya tiene el MP lleno");continue;}
+       ethers--;H[hi].mp+=20;if(H[hi].mp>H[hi].mmp)H[hi].mp=H[hi].mmp;fx(190,40+hi*24,2);
+       battle_msg(t,"Eter usado: +20 MP");done=1;continue;}
+      if(sel2==3){if(antidotes<=0){battle_msg(t,"Sin antidotos!");continue;}
+       if(!H[hi].status){battle_msg(t,"No tiene estado alterado");continue;}
+       antidotes--;H[hi].status=0;H[hi].sturn=0;fx(190,40+hi*24,2);
+       battle_msg(t,"Antidoto: estado curado!");done=1;continue;}
+      /* pluma de vida: revive a una caida */
+      if(feathers<=0){battle_msg(t,"Sin plumas de vida!");continue;}
+      int fallen=-1;for(int i=0;i<4;i++)if(H[i].hp<=0){fallen=i;break;}
+      if(fallen<0){battle_msg(t,"Nadie esta caida");continue;}
+      int pick=fallen;
+      while(1){poll();t++;if(HIT(K_U)||HIT(K_D)){do{pick=(pick+1)%4;}while(H[pick].hp>0);}
+       battle_draw(t,pick,-1,-1,0);box(120,66,116,34);ctext(72,"Revive a quien?",RGB(31,28,12));
+       ctext(86,H[pick].name,RGB(31,31,31));flip();
+       if(HIT(K_B)){cancel=1;break;}if(HIT(K_A))break;}
+      if(cancel)continue;
+      feathers--;H[pick].hp=H[pick].mhp/2;H[pick].status=0;H[pick].sturn=0;fx(190,40+pick*24,2);
+      char b[40];b[0]=0;scat(b,H[pick].name);scat(b," revive!");battle_msg(t,b);done=1;continue;}
+     if(menu==1){int ns=spell_count(hi),sel2=0,cancel=0;
+      while(1){poll();t++;if(HIT(K_U))sel2=(sel2+ns-1)%ns;if(HIT(K_D))sel2=(sel2+1)%ns;
+       battle_draw(t,hi,-1,target,0);box(118,86,118,70);
+       for(int i=0;i<ns;i++){text(136,92+i*14,SPN[hi][i],i==sel2?RGB(31,28,8):RGB(31,31,31));
+        char bb[10];bb[0]=0;ncat(bb,SPC[i]);scat(bb,"MP");text(206,92+i*14,bb,RGB(14,22,31));}
+       text(124,92+sel2*14,">",RGB(31,28,8));flip();
+       if(HIT(K_B)){cancel=1;break;}if(HIT(K_A))break;}
+      if(cancel)continue;
+      if(H[hi].mp<SPC[sel2]){battle_msg(t,"Sin MP!");continue;}
+      H[hi].mp-=SPC[sel2];done=1;
+      char b[48];b[0]=0;scat(b,H[hi].name);scat(b,": ");scat(b,SPN[hi][sel2]);scat(b,"!");
+      if(hi==2){heal_all(sel2==0?30:sel2==1?10:sel2==2?65:100,sel2==1||sel2==3);battle_msg(t,b);continue;}
+      if((hi==1&&sel2>=2)||(hi==3&&sel2==2)){hurt_all_enemies(H[hi].atk*2+(sel2==3?26:16),hi);battle_msg(t,b);continue;}
+      fx(ex,ey,hi==3?3:1);
+      int dmg=H[hi].atk*2+14-E[target].def+rndn(10);
+      if(hi==0&&sel2==2)dmg=H[hi].atk*3+20-E[target].def+rndn(10);
+      if(hi==0&&sel2==3)dmg=H[hi].atk*4+30-E[target].def+rndn(12);
+      if(hi==3&&sel2==3)dmg=H[hi].atk*3+24-E[target].def+rndn(10);
+      if(hi==1&&sel2==1)dmg=0;
+      if(dmg>0)hurt_enemy(target,dmg);
+      if(E[target].hp>0&&!E[target].status){
+       int st=0;if(hi==0&&sel2==1)st=1;if(hi==1&&sel2==1)st=2;
+       if(hi==3&&(sel2==1||sel2==3))st=3;
+       if(st&&(!boss||rndn(100)<50)){E[target].status=st;E[target].sturn=3;scat(b," Estado!");}
+       else if(st)scat(b," Resistio!");}
+      battle_msg(t,b);continue;}
+     /* atacar / especial */
+     int dmg=0;
+     if(menu==0){dmg=H[hi].atk*2-E[target].def+rndn(8);fx(ex,ey,0);}
+     if(menu==2){if(H[hi].mp<12){battle_msg(t,"Especial cuesta 12 MP!");continue;}H[hi].mp-=12;
+      if(hi==2){heal_all(38,1);battle_msg(t,"Luz Renaciente cura a todas");done=1;continue;}
+      dmg=H[hi].atk*3+18-E[target].def+rndn(12);fx(ex,ey,hi==3?3:1);}
+     if(rndn(100)<12)dmg=dmg*3/2;
+     hurt_enemy(target,dmg);
+     char b[48];b[0]=0;scat(b,H[hi].name);scat(b," -");ncat(b,dmg<1?1:dmg);
+     battle_msg(t,b);done=1;
+    }
+   }else{int ei=actor-4;if(E[ei].hp<=0)continue;
+    if(!enemy_status_turn(ei,t))continue;
+    int th;do{th=rndn(4);}while(H[th].hp<=0);
+    int atk=E[ei].atk;if(boss&&E[ei].hp<E[ei].mhp/2)atk+=6;
+    int dmg=atk*2-H[th].def+rndn(7);if(H[th].defending)dmg/=2;if(dmg<1)dmg=1;
+    H[th].hp-=dmg;if(H[th].hp<0)H[th].hp=0;
+    fx(176+(th%2)*30,22+th*24,0);show_dmg(176+(th%2)*30,8+th*24,dmg,RGB(31,14,14));
+    char b[48];b[0]=0;scat(b,E[ei].name);scat(b," -");ncat(b,dmg);
+    if(H[th].hp>0&&!H[th].status&&(mapid==2||boss)){
+     int st=0,chance=0;
+     if(E[ei].type==2){st=3;chance=25;}if(E[ei].type==3){st=1;chance=30;}
+     if(E[ei].type==4){st=2;chance=25;}if(boss&&E[ei].hp<E[ei].mhp/2){st=3;chance=20;}
+     if(st&&rndn(100)<chance){H[th].status=st;H[th].sturn=3;
+      scat(b,st==1?" Veneno!":st==2?" Sueno!":" Aturdida!");}}
+    battle_msg(t,b);
+   }
+  }
   if(!alive_enemies()){int xp=0,g=0;for(int i=0;i<ne;i++){xp+=E[i].xp;g+=E[i].gold;}gain_xp(xp,g);
-   char b[48]="Victoria! +";ncat(b,xp);scat(b," XP +");ncat(b,g);scat(b," G");battle_draw(t,-1,-1,-1,b);flip();waitkey();
-   for(int i=0;i<4;i++)if(lvup[i]){char lb[40];lb[0]=0;scat(lb,H[i].name);scat(lb," sube a Nv ");ncat(lb,lvup[i]);scat(lb,"!");
-    beep(2093,9);battle_draw(t,-1,-1,-1,lb);flip();waitkey();}musicmode=mapid==2?3:0;return 1;}
-  /* enemy turns */
-  for(int ei=0;ei<ne;ei++){if(E[ei].hp<=0)continue;int th;do{th=rndn(4);}while(H[th].hp<=0);
-   int atk=E[ei].atk;if(boss&&E[ei].hp<E[ei].mhp/2)atk+=6;
-   int dmg=atk*2-H[th].def+rndn(7);if(dmg<1)dmg=1;H[th].hp-=dmg;if(H[th].hp<0)H[th].hp=0;
-   fx(176+(th%2)*30,22+th*24,0);show_dmg(176+(th%2)*30,8+th*24,dmg,RGB(31,14,14));
-   char b[48];int o=0;const char*nm=E[ei].name;while(nm[o]&&o<28){b[o]=nm[o];o++;}b[o++]=' ';b[o++]='-';char nb[12];numstr(nb,dmg);
-   for(int i=0;nb[i];i++)b[o++]=nb[i];b[o]=0;battle_draw(t,-1,-1,-1,b);flip();waitkey();
-   if(!alive_heroes()){musicmode=mapid==2?3:0;return -1;}}
+   for(int i=0;i<4;i++){H[i].status=0;H[i].sturn=0;H[i].defending=0;}
+   char b[48]="Victoria! +";ncat(b,xp);scat(b," XP +");ncat(b,g);scat(b," G");battle_msg(t,b);
+   for(int i=0;i<4;i++)if(lvup[i]){char lb[44];lb[0]=0;scat(lb,H[i].name);scat(lb," sube a Nv ");ncat(lb,lvup[i]);scat(lb,"!");
+    beep(2093,9);battle_msg(t,lb);
+    if(learned[i]>=0){char sb[48];sb[0]=0;scat(sb,H[i].name);scat(sb," aprende ");scat(sb,SPN[i][learned[i]]);scat(sb,"!");
+     battle_msg(t,sb);}}
+   musicmode=mapid==2?3:0;return 1;}
+  if(!alive_heroes()){musicmode=mapid==2?3:0;return -1;}
  }
 }
 /* exploration: smooth pixel movement like Pokemon/FF */
@@ -394,24 +515,27 @@ static void draw_world(int t){
 static void shop_menu(int inn){
  int sel=0;while(1){poll();
   for(int y=0;y<160;y++)rect(0,y,240,1,RGB(8,8,18+y/16));
-  box(14,24,212,104);ctext(32,inn?"POSADA AURORA":"TIENDA CRISTAL",RGB(31,28,12));
-  portrait(22,48,inn?2:1);
-  const char*it[4];int pr[4];
+  box(14,14,212,130);ctext(20,inn?"POSADA AURORA":"TIENDA CRISTAL",RGB(31,28,12));
+  portrait(22,44,inn?2:1);
+  const char*it[7];int pr[7];
   if(inn){it[0]="Dormir y curar";pr[0]=30;it[1]="Guardar partida";pr[1]=0;it[2]="Salir";pr[2]=0;}
-  else{it[0]="Pocion (+45 HP)";pr[0]=25;it[1]="Eter (+20 MP)";pr[1]=35;it[2]="Guardar partida";pr[2]=0;it[3]="Salir";pr[3]=0;}
-  int n=inn?3:4;
+  else{it[0]="Pocion (+45 HP)";pr[0]=25;it[1]="Pocion grande";pr[1]=60;it[2]="Eter (+20 MP)";pr[2]=35;it[3]="Antidoto";pr[3]=20;it[4]="Pluma de vida";pr[4]=120;it[5]="Guardar partida";pr[5]=0;it[6]="Salir";pr[6]=0;}
+  int n=inn?3:7;
   if(HIT(K_U))sel=(sel+n-1)%n;if(HIT(K_D))sel=(sel+1)%n;
-  for(int i=0;i<n;i++){text(76,52+i*14,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
-   if(pr[i]){char b[12];numstr(b,pr[i]);text(198,52+i*14,b,RGB(31,24,8));}}
-  text(68,52+sel*14,">",RGB(31,28,8));
-  char b[24];numstr(b,gold);text(76,112,"Oro:",RGB(31,31,31));text(114,112,b,RGB(31,24,8));
+  for(int i=0;i<n;i++){text(76,40+i*13,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
+   if(pr[i]){char b[12];numstr(b,pr[i]);text(198,40+i*13,b,RGB(31,24,8));}}
+  text(68,40+sel*13,">",RGB(31,28,8));
+  char b[24];numstr(b,gold);text(76,132,"Oro:",RGB(31,31,31));text(114,132,b,RGB(31,24,8));
   flip();
   if(HIT(K_B))return;
   if(HIT(K_A)){if(sel==n-1)return;
-   if(inn&&sel==0){if(gold>=30){gold-=30;for(int i=0;i<4;i++){H[i].hp=H[i].mhp;H[i].mp=H[i].mmp;}msg("Durmieron como reinas.","HP y MP restaurados!");}
+   if(inn&&sel==0){if(gold>=30){gold-=30;for(int i=0;i<4;i++){H[i].hp=H[i].mhp;H[i].mp=H[i].mmp;H[i].status=0;H[i].sturn=0;}msg("Durmieron como reinas.","HP y MP restaurados!");}
     else msg("No tienes 30 de oro.","");continue;}
-   if(!inn&&sel==0){if(gold>=25){gold-=25;potions++;msg("Pocion comprada!","");}else msg("Sin oro suficiente.","");continue;}
-   if(!inn&&sel==1){if(gold>=35){gold-=35;ethers++;msg("Eter comprado!","");}else msg("Sin oro suficiente.","");continue;}
+   if(!inn&&sel<5){int prc[5]={25,60,35,20,120};
+    if(gold>=prc[sel]){gold-=prc[sel];
+     if(sel==0)potions++;if(sel==1)bigpotions++;if(sel==2)ethers++;if(sel==3)antidotes++;if(sel==4)feathers++;
+     msg("Comprado! Gracias.","");}
+    else msg("Sin oro suficiente.","");continue;}
    save();msg("Partida guardada!","Continua desde el titulo.");}}
 }
 static void ending(void){
@@ -438,11 +562,12 @@ static void explore(void){
   else if(DOWN(K_L)){dx=-1;face=2;}else if(DOWN(K_R)){dx=1;face=3;}
   if(dx||dy){moving=1;walkf++;
    int nx=ppx+dx*2,ny=ppy+dy*2;
-   if(!blocked_px(nx+8,ny+14)){ppx=nx;ppy=ny;
+   if(!blocked_px(nx+8,ny+14)){int otx=(ppx+8)/16,oty=(ppy+14)/16;ppx=nx;ppy=ny;
+    if((ppx+8)/16!=otx||(ppy+14)/16!=oty)steps++;
     int tx=(ppx+8)/16,ty=(ppy+14)/16;char tl=tileat(tx,ty);
     if(tl=='E'){fade(1);if(mapid==0){mapid=1;ppy=18*16;}else if(mapid==2){mapid=1;ppx=14*16;ppy=2*16;}else{mapid=0;ppy=1*16;}cool=30;musicmode=mapid==2?3:0;fade(0);}
-    else if(mapid==1&&tl=='g'&&cool<=0){steps++;if(rndn(100)<7){int r=battle(0);if(r<0)gameover();cool=60;}}
-    else if(mapid==2&&tl=='.'&&cool<=0&&!bossdone){steps++;if(rndn(1000)<18){int r=battle(0);if(r<0)gameover();cool=90;}}
+    else if(mapid==1&&tl=='g'&&cool<=0){if(rndn(100)<7){int r=battle(0);if(r<0)gameover();cool=60;}}
+    else if(mapid==2&&tl=='.'&&cool<=0&&!bossdone){if(rndn(1000)<18){int r=battle(0);if(r<0)gameover();cool=90;}}
    }}
   if(cool>0)cool--;
   /* NPCs wander */
@@ -460,19 +585,23 @@ static void explore(void){
      if(i==cur)frame(cx-2,cy,116,58,RGB(31,28,8));
      portrait(cx+2,cy+6,i);
      text(cx+50,cy+4,H[i].name,RGB(31,31,31));
-     char b[24];b[0]=0;scat(b,"Nv ");ncat(b,H[i].lv);text(cx+50,cy+14,b,RGB(31,28,12));
+     char b[24];b[0]=0;scat(b,"Nv ");ncat(b,H[i].lv);if(H[i].status){scat(b," ");scat(b,status_tag(H[i].status));}text(cx+50,cy+14,b,RGB(31,28,12));
      b[0]=0;scat(b,"HP ");ncat(b,H[i].hp);scat(b,"/");ncat(b,H[i].mhp);text(cx+50,cy+24,b,RGB(20,31,20));
      bar(cx+50,cy+33,62,H[i].hp,H[i].mhp,RGB(10,26,10));
      b[0]=0;scat(b,"MP ");ncat(b,H[i].mp);scat(b,"/");ncat(b,H[i].mmp);text(cx+50,cy+40,b,RGB(14,22,31));
      bar(cx+50,cy+49,62,H[i].mp,H[i].mmp,RGB(10,18,30));}
-    {char b[40];b[0]=0;scat(b,"Pociones ");ncat(b,potions);scat(b,"  Eteres ");ncat(b,ethers);scat(b,"  Oro ");ncat(b,gold);
+    {char b[48];b[0]=0;scat(b,"Poc ");ncat(b,potions);scat(b," Gde ");ncat(b,bigpotions);scat(b," Eter ");ncat(b,ethers);
+     scat(b," Ant ");ncat(b,antidotes);scat(b," Plu ");ncat(b,feathers);scat(b," Oro ");ncat(b,gold);
      ctext(131,b,RGB(31,31,24));}
     ctext(141,bossdone?"Mision completa!":"Mision: el Guardian",RGB(28,28,20));
-    if(nt>0){nt--;ctext(151,note,RGB(20,31,20));}else ctext(151,"A Pocion  R Eter  B Salir",RGB(24,24,28));
+    if(nt>0){nt--;ctext(151,note,RGB(20,31,20));}else ctext(151,"A Pocion R Eter L Antidoto B",RGB(24,24,28));
     flip();
     if(HIT(K_A)){if(potions<=0){note[0]=0;scat(note,"Sin pociones");nt=60;}
      else if(H[cur].hp>=H[cur].mhp){note[0]=0;scat(note,"Ya tiene el HP lleno");nt=60;}
      else{potions--;H[cur].hp+=45;if(H[cur].hp>H[cur].mhp)H[cur].hp=H[cur].mhp;beep(1568,7);note[0]=0;scat(note,H[cur].name);scat(note," +45 HP");nt=60;}}
+    if(HIT(K_LT)){if(antidotes<=0){note[0]=0;scat(note,"Sin antidotos");nt=60;}
+     else if(!H[cur].status){note[0]=0;scat(note,"Sin estado alterado");nt=60;}
+     else{antidotes--;H[cur].status=0;H[cur].sturn=0;beep(1568,7);note[0]=0;scat(note,H[cur].name);scat(note," curada");nt=60;}}
     if(HIT(K_RT)){if(ethers<=0){note[0]=0;scat(note,"Sin eteres");nt=60;}
      else if(H[cur].mp>=H[cur].mmp){note[0]=0;scat(note,"Ya tiene el MP lleno");nt=60;}
      else{ethers--;H[cur].mp+=20;if(H[cur].mp>H[cur].mmp)H[cur].mp=H[cur].mmp;beep(1976,7);note[0]=0;scat(note,H[cur].name);scat(note," +20 MP");nt=60;}}
@@ -496,7 +625,7 @@ static void explore(void){
  }
 }
 static void title(void){
- int sel=0,t=0;int has=SRAM[0]=='C'&&SRAM[1]=='C';
+ int sel=0,t=0;int has=SRAM[0]=='C'&&SRAM[1]=='C';if(has)load();
  while(1){poll();t++;
   for(int y=0;y<160;y++)rect(0,y,240,1,RGB(5+y/16,6+y/14,24-y/12));
   for(int i=0;i<60;i++)px((i*41+t/7)%240,(i*23)%90,RGB(31,31,28));
@@ -507,9 +636,13 @@ static void title(void){
   for(int i=0;i<7;i++){int cx=62+i*18;tri(cx,58+bob-(i%3)*6,12,26,RGB(10,24,30));px(cx+6,60+bob-(i%3)*6,RGB(31,31,31));}
   rect(0,140,240,20,RGB(6,12,20));for(int i=0;i<8;i++)line(i*34-(t%34),140,i*34-(t%34)+16,160,RGB(10,18,28));
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"GBA v1.2.0 - Capitulo 1",RGB(31,31,31));
+  ctext(50,"GBA v1.3.0 - Capitulo 1",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
+  if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;
+   rb[0]=0;scat(rb,"Pasos ");ncat(rb,steps);scat(rb," Batallas ");ncat(rb,battles);
+   scat(rb," Tiempo ");ncat(rb,mins);scat(rb,":");if(secs<10)scat(rb,"0");ncat(rb,secs);
+   ctext(119,rb,RGB(24,28,24));}
   box(72,128,96,28);text(88,133,"Nueva partida",sel==0?RGB(31,28,8):RGB(31,31,31));
   text(88,144,"Continuar",has?(sel==1?RGB(31,28,8):RGB(31,31,31)):RGB(14,14,14));
   text(80,133+sel*11,">",RGB(31,28,8));
