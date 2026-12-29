@@ -219,63 +219,145 @@ def enemy(t):
     return im
 
 
-TILE_CHARS = ".,FTRHDSWCXgE#KBNMYJZ dV"
-GROUNDS = [((70, 165, 75), (82, 180, 85)),   # pueblo/campo/bosque
+TILE_CHARS = ".,FTRHDSWCXgE#KBNMYJZdVQqrUuhOPfieopctbsvw"
+NB = 4  # biomas: 0 pueblo/campo/bosque, 1 cueva/torre, 2 desierto, 3 interior
+GROUNDS = [((104, 200, 84), (96, 190, 76)),   # hierba estilo GBA
            ((58, 58, 82), (68, 66, 95)),     # cueva/torre
-           ((238, 205, 135), (248, 218, 155))]  # desierto
+           ((238, 205, 135), (248, 218, 155)),  # desierto
+           ((214, 160, 98), (204, 150, 90))]  # suelo de madera
+OL = (32, 40, 56, 255)      # contorno oscuro
+
+
+def rgba(c, a=255):
+    return (c[0], c[1], c[2], a)
+
+
+def roof(d, base, dark, light, ridge):
+    d.rectangle([0, 0, 15, 15], fill=rgba(base))
+    if ridge:
+        d.rectangle([0, 0, 15, 5], fill=rgba(light)); d.line([0, 6, 15, 6], fill=rgba(dark))
+        d.line([0, 0, 15, 0], fill=OL); d.line([0, 7, 15, 7], fill=rgba(dark))
+        for x in range(0, 16, 4):
+            d.point((x + 1, 2), fill=rgba(base)); d.point((x + 3, 4), fill=rgba(base))
+        d.line([0, 15, 15, 15], fill=rgba(dark))
+        for y in (11,):
+            d.line([0, y, 15, y], fill=rgba(dark))
+        for x in range(0, 16, 4):
+            d.line([x, 8, x, 10], fill=rgba(dark)); d.line([x + 2, 12, x + 2, 14], fill=rgba(dark))
+    else:
+        for y in (3, 7, 11):
+            d.line([0, y, 15, y], fill=rgba(dark))
+        for y, off in ((0, 0), (4, 2), (8, 0), (12, 2)):
+            for x in range(off, 16, 4):
+                d.line([x, y, x, y + 2], fill=rgba(dark))
+        d.line([0, 15, 15, 15], fill=rgba(dark))
+        for x in range(1, 16, 4):
+            d.point((x, 1), fill=rgba(light)); d.point((x + 2, 5), fill=rgba(light)); d.point((x, 9), fill=rgba(light))
+    d.line([0, 0, 0, 15], fill=rgba(dark)) if False else None
+
+
+def wall(d, window=False, door=None):
+    d.rectangle([0, 0, 15, 15], fill=(244, 236, 212, 255))
+    d.line([0, 0, 15, 0], fill=(190, 170, 140, 255)); d.line([0, 1, 15, 1], fill=(214, 198, 170, 255))
+    d.rectangle([0, 14, 15, 15], fill=(176, 156, 130, 255)); d.line([0, 14, 15, 14], fill=(150, 130, 108, 255))
+    for x in (4, 12):
+        d.line([x, 2, x, 3], fill=(226, 214, 188, 255))
+    if window:
+        d.rectangle([3, 3, 12, 11], fill=OL)
+        d.rectangle([4, 4, 11, 10], fill=(150, 214, 248, 255))
+        d.rectangle([4, 4, 7, 6], fill=(200, 238, 255, 255))
+        d.line([8, 4, 8, 10], fill=(244, 244, 236, 255)); d.line([4, 7, 11, 7], fill=(244, 244, 236, 255))
+        d.line([2, 12, 13, 12], fill=(160, 120, 80, 255))
+    if door:
+        d.rectangle([3, 2, 12, 15], fill=OL)
+        d.rectangle([4, 3, 11, 15], fill=rgba(door[0]))
+        d.rectangle([4, 3, 7, 15], fill=rgba(door[1]))
+        d.rectangle([5, 4, 10, 8], fill=rgba(door[0]), outline=rgba(door[2]))
+        d.point((10, 10), fill=(250, 220, 90, 255)); d.point((10, 11), fill=(250, 220, 90, 255))
+        d.line([2, 15, 13, 15], fill=(200, 180, 150, 255))
 
 
 def tile(ch, biome):
     im = Image.new('RGBA', (16, 16), T); d = ImageDraw.Draw(im)
     g1, g2 = GROUNDS[biome]
-    for y in range(16):
-        for x in range(16):
-            d.point((x, y), fill=C(g1 if (x // 4 + y // 4) % 2 else g2))
-    d.point([(2, 3), (11, 12), (7, 7)], fill=C(g2))
+    d.rectangle([0, 0, 15, 15], fill=rgba(g1))
+    if biome == 0:   # tufitos de hierba (como en Pokemon GBA)
+        dk = (76, 164, 68, 255); lt = (132, 220, 100, 255)
+        for (x, y) in [(3, 3), (11, 10), (7, 13)]:
+            d.point((x, y), fill=dk); d.point((x - 1, y - 1), fill=dk); d.point((x + 1, y - 1), fill=dk)
+        d.point([(10, 3), (2, 10), (14, 6)], fill=lt)
+    elif biome == 3:  # tablones de madera
+        for y in (3, 7, 11, 15):
+            d.line([0, y, 15, y], fill=(176, 120, 70, 255))
+        for (x, y) in [(5, 0), (11, 4), (3, 8), (9, 12)]:
+            d.line([x, y, x, y + 2], fill=(190, 134, 80, 255))
+    else:
+        for y in range(16):
+            for x in range(16):
+                d.point((x, y), fill=C(g1 if (x // 4 + y // 4) % 2 else g2))
+        d.point([(2, 3), (11, 12), (7, 7)], fill=C(g2))
     if ch == ',' or ch == 'E':
-        d.rectangle([0, 0, 15, 15], fill=(205, 175, 130, 255))
-        d.point([(3, 5), (11, 11), (7, 2), (13, 6)], fill=(170, 140, 100, 255))
+        d.rectangle([0, 0, 15, 15], fill=(232, 212, 164, 255))
+        for (x, y) in [(3, 5), (11, 11), (7, 2), (13, 6), (5, 13)]:
+            d.point((x, y), fill=(206, 184, 136, 255))
+        d.point([(9, 8), (1, 10)], fill=(248, 236, 200, 255))
+        if ch == 'E':
+            d.rectangle([0, 0, 15, 15], fill=(214, 192, 144, 255))
+            for y in range(1, 16, 4):
+                d.line([2, y, 5, y - 1], fill=(240, 224, 176, 255)); d.line([10, y + 2, 13, y + 1], fill=(240, 224, 176, 255))
     elif ch == 'F':
-        for (x, y, c) in [(4, 6, (250, 110, 170)), (11, 10, (250, 205, 70)), (8, 3, (190, 150, 250))]:
-            d.ellipse([x-2, y-2, x+2, y+2], fill=C(c)); d.point((x, y), fill=WHITE)
-            d.line([x, y+2, x, y+5], fill=(45, 140, 60, 255))
+        for (x, y, c) in [(4, 5, (250, 96, 120)), (11, 9, (250, 216, 72)), (8, 2, (255, 255, 255)), (3, 12, (120, 160, 250)), (13, 14, (250, 96, 120))]:
+            d.point((x, y), fill=C(c)); d.point((x - 1, y), fill=C(c)); d.point((x + 1, y), fill=C(c))
+            d.point((x, y - 1), fill=C(c)); d.point((x, y + 1), fill=C(c)); d.point((x, y), fill=(250, 230, 100, 255) if c != (250, 216, 72) else WHITE)
     elif ch == 'T':
-        d.rectangle([7, 10, 9, 15], fill=(120, 75, 40, 255))
-        d.ellipse([1, 0, 14, 12], fill=(45, 140, 65, 255))
-        d.ellipse([3, 1, 10, 8], fill=(65, 170, 85, 255))
-        d.point([(5, 5), (11, 7), (8, 3)], fill=(250, 110, 130, 255))
+        d.rectangle([6, 11, 9, 15], fill=OL); d.rectangle([7, 11, 8, 15], fill=(140, 90, 52, 255))
+        d.ellipse([0, 0, 15, 13], fill=OL)
+        d.ellipse([1, 1, 14, 12], fill=(44, 124, 70, 255))
+        d.ellipse([2, 2, 9, 8], fill=(76, 172, 92, 255))
+        d.ellipse([3, 3, 6, 5], fill=(120, 212, 120, 255))
+        d.point([(10, 6), (11, 9), (7, 10), (4, 9)], fill=(32, 96, 58, 255))
+    elif ch == 'Q':
+        roof(d, (216, 64, 64), (160, 40, 48), (240, 112, 100), True)
     elif ch == 'R':
-        d.rectangle([0, 0, 15, 15], fill=(195, 70, 80, 255))
-        for y in range(0, 16, 4):
-            d.line([0, y, 15, y], fill=(150, 45, 60, 255))
-        d.point([(4, 2), (11, 6), (6, 10)], fill=(225, 110, 120, 255))
+        roof(d, (216, 64, 64), (160, 40, 48), (240, 112, 100), False)
+    elif ch == 'q':
+        roof(d, (72, 112, 216), (44, 70, 160), (120, 160, 248), True)
+    elif ch == 'r':
+        roof(d, (72, 112, 216), (44, 70, 160), (120, 160, 248), False)
+    elif ch == 'U':
+        roof(d, (80, 168, 100), (44, 116, 70), (136, 214, 140), True)
+    elif ch == 'u':
+        roof(d, (80, 168, 100), (44, 116, 70), (136, 214, 140), False)
+    elif ch == 'h':
+        wall(d)
     elif ch == 'H':
-        d.rectangle([0, 0, 15, 15], fill=(238, 225, 200, 255))
-        d.rectangle([0, 13, 15, 15], fill=(190, 170, 145, 255))
-        d.rectangle([2, 4, 6, 9], fill=(110, 190, 230, 255)); d.rectangle([2, 4, 6, 9], outline=(120, 85, 50, 255))
-        d.rectangle([10, 4, 13, 9], fill=(250, 220, 130, 255)); d.rectangle([10, 4, 13, 9], outline=(120, 85, 50, 255))
-    elif ch in 'DS':
-        d.rectangle([0, 0, 15, 15], fill=(238, 225, 200, 255))
-        d.rectangle([4, 2, 11, 15], fill=(125, 80, 45, 255))
-        d.rectangle([4, 2, 11, 15], outline=(250, 200, 70, 255))
-        d.point((10, 9), fill=(250, 200, 70, 255))
+        wall(d, window=True)
+    elif ch == 'D':
+        wall(d, door=((200, 60, 70), (230, 100, 100), (140, 36, 50)))
+    elif ch == 'S':
+        wall(d, door=((70, 110, 210), (110, 150, 245), (44, 70, 150)))
+    elif ch in 'OP':
+        wall(d, door=((150, 100, 56), (190, 136, 80), (110, 70, 40)))
     elif ch == 'W':
-        d.rectangle([0, 0, 15, 15], fill=(55, 130, 220, 255))
-        d.line([1, 5, 6, 5], fill=(160, 220, 255, 255)); d.line([9, 11, 14, 11], fill=(160, 220, 255, 255))
-        d.point([(4, 8), (12, 3)], fill=WHITE)
+        d.rectangle([0, 0, 15, 15], fill=(64, 136, 232, 255))
+        for (x, y) in [(2, 3), (9, 7), (4, 12), (12, 13)]:
+            d.line([x, y, x + 3, y], fill=(120, 190, 250, 255))
+        d.point([(7, 2), (1, 8), (13, 4)], fill=(48, 108, 200, 255))
     elif ch == 'C':
-        d.polygon([(8, 1), (13, 15), (3, 15)], fill=(90, 215, 240, 255))
-        d.polygon([(8, 1), (11, 15), (8, 15)], fill=(170, 245, 255, 255))
-        d.point((8, 4), fill=WHITE)
+        d.ellipse([3, 12, 12, 15], fill=(0, 0, 0, 60))
+        d.polygon([(8, 0), (14, 7), (11, 15), (5, 15), (2, 7)], fill=OL)
+        d.polygon([(8, 1), (13, 7), (10, 14), (6, 14), (3, 7)], fill=(90, 215, 240, 255))
+        d.polygon([(8, 1), (10, 7), (8, 14), (6, 14)], fill=(170, 245, 255, 255))
+        d.point((7, 5), fill=WHITE)
     elif ch == 'X':
         d.rectangle([0, 0, 15, 15], fill=(80, 80, 100, 255))
         d.ellipse([3, 5, 12, 15], fill=(15, 15, 30, 255))
         d.polygon([(2, 0), (14, 0), (11, 5), (5, 5)], fill=(120, 120, 145, 255))
     elif ch == 'g':
-        d.rectangle([0, 0, 15, 15], fill=(55, 150, 70, 255))
-        for x in range(2, 16, 3):
-            d.line([x, 15, x-2, 4], fill=(85, 195, 95, 255))
-            d.line([x, 15, x+2, 6], fill=(110, 220, 120, 255))
+        d.rectangle([0, 0, 15, 15], fill=(60, 156, 72, 255))
+        for (bx, by) in [(1, 6), (7, 3), (12, 8), (4, 12), (10, 14)]:
+            d.line([bx, by + 4, bx, by], fill=(34, 104, 54, 255)); d.line([bx + 1, by + 4, bx + 2, by + 1], fill=(34, 104, 54, 255))
+            d.line([bx - 1, by + 4, bx - 2, by + 1], fill=(112, 214, 112, 255)); d.point((bx, by - 1), fill=(150, 236, 130, 255))
     elif ch == '#':
         d.rectangle([0, 0, 15, 15], fill=(95, 92, 120, 255))
         d.polygon([(0, 15), (5, 4), (11, 8), (15, 15)], fill=(125, 120, 155, 255))
@@ -299,6 +381,60 @@ def tile(ch, biome):
         d.line([2, 12, 8, 7], fill=(205, 170, 100, 255), width=2)
         d.line([8, 7, 14, 12], fill=(250, 225, 160, 255), width=2)
         d.point((8, 5), fill=(70, 170, 80, 255))
+    elif ch == 'f':   # valla blanca
+        d.rectangle([1, 6, 14, 8], fill=OL); d.rectangle([1, 7, 14, 7], fill=(250, 244, 230, 255))
+        d.rectangle([1, 11, 14, 12], fill=OL); d.line([1, 11, 14, 11], fill=(250, 244, 230, 255))
+        for x in (2, 11):
+            d.rectangle([x, 3, x + 2, 15], fill=OL); d.rectangle([x + 1, 4, x + 1, 14], fill=(250, 244, 230, 255))
+            d.point((x + 1, 4), fill=WHITE)
+    elif ch == 'i':   # cartel de madera
+        d.rectangle([7, 8, 8, 15], fill=OL); d.rectangle([7, 9, 7, 15], fill=(150, 100, 60, 255))
+        d.rectangle([2, 2, 13, 9], fill=OL); d.rectangle([3, 3, 12, 8], fill=(222, 170, 100, 255))
+        d.line([3, 3, 12, 3], fill=(244, 208, 140, 255))
+        d.line([5, 5, 10, 5], fill=(120, 80, 48, 255)); d.line([5, 7, 9, 7], fill=(120, 80, 48, 255))
+    elif ch == 'w':   # pared interior
+        d.rectangle([0, 0, 15, 15], fill=(236, 226, 200, 255))
+        d.rectangle([0, 9, 15, 15], fill=(160, 104, 64, 255)); d.line([0, 9, 15, 9], fill=(210, 160, 100, 255))
+        d.line([0, 15, 15, 15], fill=(120, 76, 46, 255))
+        d.line([0, 0, 15, 0], fill=(190, 170, 140, 255))
+        for x in (4, 12):
+            d.line([x, 11, x, 14], fill=(130, 84, 52, 255))
+    elif ch == 'o':
+        pass
+    elif ch == 'p':   # alfombra
+        d.rectangle([0, 0, 15, 15], fill=(196, 60, 72, 255))
+        d.rectangle([0, 0, 15, 15], outline=(240, 200, 90, 255))
+        d.rectangle([2, 2, 13, 13], outline=(150, 36, 52, 255))
+        d.point([(8, 8), (7, 7), (8, 7), (7, 8)], fill=(240, 200, 90, 255))
+    elif ch == 'e':   # felpudo de la puerta
+        d.rectangle([0, 0, 15, 15], fill=(176, 120, 70, 255))
+        d.rectangle([1, 3, 14, 15], fill=(200, 64, 72, 255)); d.rectangle([1, 3, 14, 15], outline=(240, 200, 90, 255))
+        d.line([3, 7, 12, 7], fill=(240, 200, 90, 255)); d.line([3, 11, 12, 11], fill=(240, 200, 90, 255))
+    elif ch == 'c':   # mostrador
+        d.rectangle([0, 3, 15, 15], fill=OL)
+        d.rectangle([0, 4, 15, 8], fill=(244, 196, 120, 255)); d.line([0, 4, 15, 4], fill=(255, 226, 160, 255))
+        d.rectangle([0, 9, 15, 15], fill=(150, 92, 50, 255)); d.line([0, 9, 15, 9], fill=(110, 66, 36, 255))
+        d.rectangle([5, 11, 10, 13], outline=(110, 66, 36, 255))
+    elif ch == 't':   # mesa
+        d.rectangle([0, 3, 15, 13], fill=OL)
+        d.rectangle([1, 4, 14, 9], fill=(214, 156, 90, 255)); d.line([1, 4, 14, 4], fill=(240, 190, 120, 255))
+        d.rectangle([1, 10, 14, 12], fill=(150, 96, 56, 255))
+        d.rectangle([3, 1, 5, 4], fill=(250, 250, 240, 255)); d.rectangle([3, 1, 5, 4], outline=OL)
+    elif ch == 'b':   # cama
+        d.rectangle([1, 0, 14, 15], fill=OL)
+        d.rectangle([2, 1, 13, 14], fill=(244, 244, 236, 255))
+        d.rectangle([2, 7, 13, 14], fill=(90, 140, 230, 255)); d.line([2, 7, 13, 7], fill=(150, 190, 250, 255))
+        d.rectangle([4, 2, 11, 5], fill=(255, 255, 255, 255), outline=(200, 200, 210, 255))
+    elif ch == 's':   # estanteria
+        d.rectangle([0, 0, 15, 15], fill=OL)
+        d.rectangle([1, 1, 14, 14], fill=(150, 96, 56, 255))
+        d.rectangle([2, 2, 13, 7], fill=(100, 62, 38, 255)); d.rectangle([2, 9, 13, 13], fill=(100, 62, 38, 255))
+        for x, c in zip(range(3, 13, 2), [(220, 70, 80), (80, 150, 230), (250, 210, 80), (110, 200, 120), (220, 70, 80)]):
+            d.rectangle([x, 3, x, 7], fill=rgba(c)); d.rectangle([x, 10, x, 13], fill=rgba(c[::-1]))
+    elif ch == 'v':   # planta en maceta
+        d.polygon([(4, 9), (11, 9), (10, 15), (5, 15)], fill=OL)
+        d.polygon([(5, 10), (10, 10), (9, 14), (6, 14)], fill=(200, 100, 70, 255))
+        d.ellipse([2, 0, 13, 10], fill=OL); d.ellipse([3, 1, 12, 9], fill=(60, 160, 80, 255)); d.ellipse([4, 2, 8, 6], fill=(110, 210, 110, 255))
     return im
 
 
@@ -317,7 +453,7 @@ def draw_assets():
     sheet([girl(w) for w in range(4)], 4, 24, 36).save(os.path.join(ASSETS, 'girls.png'))
     sheet([portrait(w) for w in range(4)], 4, 40, 40).save(os.path.join(ASSETS, 'portraits.png'))
     sheet([enemy(t) for t in range(14)], 7, 40, 44).save(os.path.join(ASSETS, 'enemies.png'))
-    sheet([tile(c, b) for b in range(3) for c in TILE_CHARS],
+    sheet([tile(c, b) for b in range(NB) for c in TILE_CHARS],
           len(TILE_CHARS), 16, 16).save(os.path.join(ASSETS, 'tiles.png'))
 
 
@@ -336,7 +472,7 @@ def build_header():
         ('GIRL', slice_sheet('girls.png', 4, 24, 36, 4)),
         ('PORT', slice_sheet('portraits.png', 4, 40, 40, 4)),
         ('ENEM', slice_sheet('enemies.png', 7, 40, 44, 14)),
-        ('TILE', slice_sheet('tiles.png', len(TILE_CHARS), 16, 16, 3 * len(TILE_CHARS))),
+        ('TILE', slice_sheet('tiles.png', len(TILE_CHARS), 16, 16, NB * len(TILE_CHARS))),
     ]
     for prefix, cells in groups:
         for i, cell in enumerate(cells):

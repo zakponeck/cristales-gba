@@ -1,0 +1,70 @@
+/* Generado por tools/make_maps.py. No editar a mano. */
+static const char*const TOWN[28]={
+"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+"T..................,,..................T",
+"T..T....T......T...,,..T.......T.......T",
+"T......F....T......,,......T........T..T",
+"T...T..............,,...F..............T",
+"T.........F.....F..,,.......F......T...T",
+"T..T...............,,..................T",
+"T....QQQQQ..UUUUU..,,.....qqqqq..UUUUU.T",
+"T....RRRRR..uuuuu..,,.....rrrrr..uuuuu.T",
+"T....HhhhH..HhhhH..,,.....HhhhH..HhhhH.T",
+"T..F.HhDhH..HhOhH..,,.....HhShH..HhPhF.T",
+"T.....F,.i...F,.i..,,......F,.i...F,.i.T",
+"T..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..T",
+"T..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..T",
+"T............F.....,,..................T",
+"T.T................,,.FT...............T",
+"T.............T....,,....ffffffffff.T..T",
+"T.....WWWW.........,,....fFFFFFFFFf....T",
+"T....WWWWWW........,,....fFFFFFFFFf....T",
+"T....WWWWWW........,,.....FFFFFFFFf....T",
+"T....WWWWWW....T...,,.....FFFFFFFFf..T.T",
+"T....WWWWWW........,,....fFFFFFFFFf....T",
+"T.....WWWW.........,,....ffffffffff....T",
+"T............T..F..,,.F................T",
+"T...T.............i,,.........T.....T..T",
+"T..................,,..................T",
+"TTTTTTTTTTTTTTTTTTTEETTTTTTTTTTTTTTTTTTT"};
+static const char*const INN[9]={
+"wwwwwwwwwwww",
+"wsssoooobobw",
+"woooooooooow",
+"woocccccoovw",
+"woooooooooow",
+"woooppppooow",
+"wvooppppottw",
+"woooooooooow",
+"wwwwweewwwww"};
+static const char*const SHOP[9]={
+"wwwwwwwwwwww",
+"wssssoossssw",
+"woooooooooow",
+"wooccccccovw",
+"wsooooooooow",
+"wsooppppooow",
+"woooppppooow",
+"woooooooooow",
+"wwwwweewwwww"};
+static const char*const HOMEA[8]={
+"wwwwwwwwww",
+"wbosssoovw",
+"woooooooow",
+"wooooottow",
+"wooppppoow",
+"wooppppoow",
+"woooooooow",
+"wwwweewwww"};
+static const char*const HOMEB[8]={
+"wwwwwwwwww",
+"wssoooossw",
+"woooooooow",
+"wooottooow",
+"wooottoobw",
+"wooppppoow",
+"woooooooow",
+"wwwweewwww"};
+/* puertas del pueblo (x,y): posada, casa A, tienda, casa B */
+static const unsigned char TOWN_DOORS[4][2]={{7,11},{14,11},{28,11},{35,11}};
