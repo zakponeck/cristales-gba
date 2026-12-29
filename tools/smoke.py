@@ -28,7 +28,7 @@ check(t.peek('mapid')==0 and t.peek('gold')==120,'partida nueva en el pueblo con
 # posada: la puerta debe ser alcanzable y permitir guardar
 t.poke('ppx',5*16); t.poke('ppy',6*16-4); t.poke('face',0); t.go(3); t.go(3,U); t.go(4); t.tap(A,8)
 t.tap(D,4); t.tap(A,10); t.tap(A,10); t.tap(B,10)
-sram=t.g.sram(); check(bytes(sram[:4])==b'CCG3','la posada guarda la partida (formato CCG3)')
+sram=t.g.sram(); check(bytes(sram[:4])==b'CCG4','la posada guarda la partida (formato CCG4)')
 # campo: encuentro aleatorio en la hierba
 t.poke('mapid',1); t.poke('ppx',9*16); t.poke('ppy',1*16); t.go(3)
 bat=False
@@ -44,4 +44,12 @@ check(u.peek('gold')==120,'Continuar carga la partida guardada')
 t2=T(); t2.go(20); t2.tap(A,10); t2.tap(A,30); t2.go(60)
 fi=t2.g.flip_insn; d=[b-a for a,b in zip(fi,fi[1:])][-30:]
 avg=sum(d)//len(d); check(avg<400000,f'rendimiento del pueblo: {avg} instrucciones por frame (limite 400000)')
+# capitulo 2: bosque este provoca batallas con enemigos nuevos
+t3=T(); t3.go(20); t3.tap(A,10); t3.tap(A,30); t3.go(20)
+t3.poke('bossdone',1); t3.poke('mapid',3); t3.poke('ppx',8*16); t3.poke('ppy',1*16); t3.go(3)
+bat=False
+for _ in range(160):
+    t3.go(14,R); t3.go(14,L)
+    if t3.peek('musicmode')==1: bat=True; break
+check(bat,'la hierba del Bosque Este provoca batallas (capitulo 2)')
 print('Todo bien')

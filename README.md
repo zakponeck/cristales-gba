@@ -7,6 +7,12 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v1.4.0
+- **Capitulo 2:** tras vencer al Guardian, el sendero al este del Campo Cristal lleva al **Bosque Este** (hierba alta, cofre con 2 pociones grandes + pluma + 250G) y a la **Torre Sombra**, con encuentros propios y jefe final **Reina Sombra** (560 HP).
+- **Enemigos nuevos:** Lobo Luna (veneno), Bruja Bosque (sueno) y Caballero Sombra (aturdimiento), dibujados y con estados alterados.
+- **Equipo cristal** en la tienda: 250G por nivel (max 3), ATK +2 y DEF +1 a las 4 heroinas.
+- Guardado `CCG4` (jefe/cofre del capitulo 2 y nivel de equipo); sigue cargando `CCG3`, `CCG2` y `CCG1`.
+
 ## v1.3.0
 - **Paquete facil:** accion **Defender** (mitad de dano), **orden de turno por velocidad** (heroinas y enemigos mezclados), **estados alterados** (veneno, sueno, aturdimiento: los enemigos de la cueva los aplican, Sana los cura con Purificar/Especial y el Antidoto tambien).
 - **Objetos nuevos** en tienda y menu Objeto: Antidoto (20G), Pocion grande +110 HP (60G) y Pluma de vida (120G, revive a una caida con mitad de HP).
