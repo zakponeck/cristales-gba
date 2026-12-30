@@ -30,12 +30,12 @@ static void music_tick(void){
  if(trk<0||trk>7)trk=0;
  if(trk!=cur_track||track_frames>=TRK_FRAMES[trk]-6){
   cur_track=trk;track_frames=0;
-  *(volatile u16*)0x040000BA=0;                       /* DMA1 off */
-  *(volatile u32*)0x040000B0=(u32)(MEDIA_BIN+TRK_OFF[trk]);
-  *(volatile u32*)0x040000B4=0x040000A0;              /* FIFO A */
-  *(volatile u16*)0x040000B8=4;
+  *(volatile u16*)0x040000C6=0;                       /* DMA1 off */
+  *(volatile u32*)0x040000BC=(u32)(MEDIA_BIN+TRK_OFF[trk]); /* DMA1SAD */
+  *(volatile u32*)0x040000C0=0x040000A0;              /* DMA1DAD: FIFO A */
+  *(volatile u16*)0x040000C4=4;                       /* DMA1CNT_L */
   *(volatile u16*)0x04000082=0x0B06;                  /* reset FIFO */
-  *(volatile u16*)0x040000BA=0xB640;                  /* repeat+32bit+sound timing+on */
+  *(volatile u16*)0x040000C6=0xB640;                  /* DMA1CNT_H repeat+32bit+sound timing+on */
  }else track_frames++;}
 static void fade(int out){*(volatile u16*)0x04000050=0x00FF;for(int i=0;i<=16;i++){*(volatile u16*)0x04000054=out?i:16-i;
   while(REG_VCOUNT>=160);while(REG_VCOUNT<160);music_tick();}if(!out)*(volatile u16*)0x04000054=0;}
@@ -56,7 +56,7 @@ static void obj_set(int slot,int x,int y,int who,int dir,int frame){
  if(x<-16||x>=240||y<-32||y>=160){oam[slot*4]=160;oam[slot*4+1]=240;return;}
  oam[slot*4]=(y&255)|(2<<14);
  oam[slot*4+1]=(x&511)|(2<<14);
- oam[slot*4+2]=(((who*4+dir)*2+frame)*8)|(who<<12);}
+ oam[slot*4+2]=(512+((who*4+dir)*2+frame)*8)|(who<<12); /* bitmap mode OBJ tiles start at 512 */}
 static void flip(void){gframe++;playframes++;music_tick();
  REG_DISPCNT=obj_world?0x1443:0x0403;obj_world=0;vsync();
  *(volatile u32*)0x040000D4=(u32)BB; *(volatile u32*)0x040000D8=0x06000000;
@@ -203,6 +203,8 @@ static void girl(int x,int y,int i,int big,int walk){
  if(big)blit_spr(x,y+bob,GIRL_SPR[i]);
  else blit_spr(x,y,HERO_SPR[i*8+2+((walk>>3)&1)]);}
 static void portrait(int x,int y,int i){box(x,y,44,44);blit_spr(x+2,y+2,PORT_SPR[i]);}
+static void portrait_mini(int x,int y,int i){box(x,y,24,24);const Sprite*sp=PORT_SPR[i];
+ for(int j=0;j<20;j++)for(int k=0;k<20;k++){u8 v=sp->px[(j*2)*sp->w+k*2];if(v)px(x+2+k,y+2+j,sp->pal[v]);}}
 /* maps 30x20 */
 #include "maps.h"
 static const char*FIELD[20]={
@@ -840,21 +842,20 @@ static void draw_world(int t){
 }
 static void class_select(void){
  int cur=0;while(1){poll();draw_bg(0);
-  box(10,6,220,148);ctext(12,"ELIGE CLASE POR HEROE",RGB(31,28,12));
-  ctext(24,"8 roles unicos",RGB(24,28,31));
+  box(8,4,224,152);ctext(9,"ELIGE CLASE",RGB(31,28,12));
+  ctext(19,"8 roles unicos",RGB(24,28,31));
   if(HIT(K_U))cur=(cur+3)%4;if(HIT(K_D))cur=(cur+1)%4;
   if(HIT(K_L)){int nc=(hero_class[cur]+7)%8;class_delta(&H[cur],hero_class[cur],nc);hero_class[cur]=nc;H[cur].cls=CLSN[nc];beep(1318,6);}
   if(HIT(K_R)){int nc=(hero_class[cur]+1)%8;class_delta(&H[cur],hero_class[cur],nc);hero_class[cur]=nc;H[cur].cls=CLSN[nc];beep(1568,6);}
-  for(int i=0;i<4;i++){int y=38+i*24;
-   if(i==cur)frame(18,y-3,204,22,RGB(31,28,8));
-   portrait(22,y-2,sprite_of(i)); /* retrato pequeno recortado por la caja siguiente */
-   rect(68,y-2,150,22,RGB(4,6,18));
-   text(72,y,H[i].name,i==cur?RGB(31,28,8):RGB(31,31,31));
-   text(124,y,CLSN[hero_class[i]],RGB(18,28,31));
-   char b[32];b[0]=0;scat(b,"ATK ");ncat(b,H[i].atk);scat(b," DEF ");ncat(b,H[i].def);scat(b," VEL ");ncat(b,H[i].spd);
-   text(72,y+10,b,RGB(24,28,20));}
-  ctext(138,CLSD[hero_class[cur]],RGB(31,24,16));
-  ctext(148,"U/D L/R clase A listo",RGB(24,24,28));
+  for(int i=0;i<4;i++){int y=32+i*24;
+   if(i==cur)frame(14,y-2,212,24,RGB(31,28,8));
+   portrait_mini(18,y-1,sprite_of(i));
+   text(48,y,H[i].name,i==cur?RGB(31,28,8):RGB(31,31,31));
+   text(96,y,CLSN[hero_class[i]],RGB(18,28,31));
+   char b[32];b[0]=0;scat(b,"ATK");ncat(b,H[i].atk);scat(b," DEF");ncat(b,H[i].def);scat(b," VEL");ncat(b,H[i].spd);
+   text(48,y+11,b,RGB(24,28,20));}
+  ctext(132,CLSD[hero_class[cur]],RGB(31,24,16));
+  ctext(144,"U/D L/R clase  A listo",RGB(24,24,28));
   flip();if(HIT(K_A)||HIT(K_START))return;}}
 static void shop_menu(int inn){
  int sel=0;while(1){poll();
@@ -1194,7 +1195,7 @@ static void title(void){
  while(1){poll();t++;
   draw_bg(0);
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"v2.1.0 - Archipielago",RGB(31,31,31));
+  ctext(50,"v2.2.0 - Archipielago",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
   if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;

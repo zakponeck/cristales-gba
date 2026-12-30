@@ -7,6 +7,11 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v2.2.0 - Correccion sonido/personaje/clases
+- Musica PCM: DMA1 usa sus registros reales (BC/C0/C4/C6) hacia FIFO A.
+- Personaje/NPC visibles: tiles OBJ con base 512 en modo bitmap.
+- Pantalla de clases legible: retratos mini completos y textos sin encimar.
+
 ## v2.1.0 - Archipielago (funciones de la ROM de referencia)
 - **Diario del Archipielago (SELECT):** capitulo, objetivo, isla objetivo,
   reliquias/sellos/runas, coronas y equipo; paginas Diario / Minimapa /
