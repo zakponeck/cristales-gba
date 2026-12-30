@@ -47,7 +47,8 @@ def town():
         put(m, dx + 2, dy + 1, 'i')        # cartel junto a la puerta
         put(m, dx - 1, dy + 1, 'F'); put(m, dx + 1, dy + 1, '.')
     # cartel de bienvenida a la entrada sur
-    put(m, 18, 25, 'i'); 
+    put(m, 18, 25, 'i')
+    put(m, 39, 14, 'M')  # puerta este al Jardin Aurora (v1.8.0)
     # estanque abajo a la izquierda
     for (x, y, w, h) in [(5, 19, 6, 4), (6, 18, 4, 1), (6, 23, 4, 1)]:
         rect(m, x, y, w, h, 'W')

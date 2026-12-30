@@ -32,7 +32,14 @@ setp(t,7,12,0); t.go(3); t.go(14,U); t.go(80)
 check(t.peek('mapid')==6,'la puerta de la posada lleva al interior')
 t.go(40,U); t.go(4); t.tap(A,8)
 t.tap(D,4); t.tap(A,10); t.tap(A,10); t.tap(B,10)
-sram=t.g.sram(); check(bytes(sram[:4])==b'CCG5','la posada guarda la partida (formato CCG5)')
+sram=t.g.sram(); check(bytes(sram[:4])==b'CCG6','la posada guarda la partida (formato CCG6)')
+# v1.8.0: jardin -> cafe -> jardin -> pasarela
+t.poke('mapid',12); setp(t,10,9,1); t.go(3); t.go(20,D); t.go(40); t.tap(A,10)
+check(t.peek('mapid')==10,'el Jardin Aurora lleva al Cafe Cristal')
+setp(t,7,8,1); t.go(3); t.go(20,D); t.go(40)
+check(t.peek('mapid')==12,'salir del cafe vuelve al jardin')
+setp(t,18,10,1); t.go(3); t.go(20,D); t.go(40); t.tap(A,10)
+check(t.peek('mapid')==11,'el jardin lleva a la Pasarela Prisma')
 # campo: encuentro aleatorio en la hierba
 t.poke('mapid',1); setp(t,9,1,3); t.go(3)
 bat=False

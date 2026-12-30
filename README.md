@@ -7,6 +7,13 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v1.8.0
+- **Jardin Aurora (nueva zona):** puerta este de Ciudad Aurora; estanque, flores, petalos, cofre (pocion grande + pluma + 300G) y Kaede de guia.
+- **Cafe Cristal (zona chill):** entra por la puerta C del jardin. Cafe cristal (MP +15 a todas, 20G), Te aurora (afinidad +1, 15G), Pastel estrella (HP +40 a todas, 25G), charlar gratis, guardar partida, vapor animado y musica tranquila propia.
+- **Pasarela Prisma (peleas por la moda):** entra por la puerta M del jardin, elige Estilo Rosa/Azul/Dorado y pelea contra la **Diva Prisma** en una pasarela con luces; ganar da corona, afinidad +1 y revancha mas fuerte cada vez.
+- **Graficos:** brillos/petalos en el mundo, vapor en el cafe, luces de pasarela en mapa y batalla, fondo de batalla de moda.
+- Guardado `CCG6` (coronas, bebidas y cofre del jardin); sigue cargando `CCG5` y anteriores.
+
 ## v1.7.0
 - **Estilo Pokemon GBA:** movimiento por casillas (giras con un toque, avanzas manteniendo; **B = correr**), NPCs que caminan casilla a casilla y encuentros por paso.
 - **Ciudad Aurora grande (40x28):** casas con techos rojo/azul/verde, vallas, estanque, jardin de flores y carteles (A para leerlos).

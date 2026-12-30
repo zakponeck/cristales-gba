@@ -27,9 +27,9 @@ static void perc(int open_){*(volatile u16*)0x04000078=0;*(volatile u16*)0x04000
 static void music_tick(void){if(gframe%7)return;int n=(gframe/7)%32;
  if(!(n&1)){int m=n/2;
   if(musicmode==1)beep(NOTES[(m*3)%16]/2,5);else if(musicmode==2)beep(NOTES[m],4);
-  else if(musicmode==3)beep(NOTES[(m/2*5+3)%16]/4,4);else if(musicmode==4)beep(NOTES[(m*5+2)%16]/2,4);else beep(NOTES[m]/2,3);
+  else if(musicmode==3)beep(NOTES[(m/2*5+3)%16]/4,4);else if(musicmode==4)beep(NOTES[(m*5+2)%16]/2,4);else if(musicmode==5)beep(NOTES[(m*2+1)%16]/2,3);else if(musicmode==6)beep(NOTES[(m*7+4)%16],5);else beep(NOTES[m]/2,3);
   bass(NOTES[(m/4*4)%16]/4);wave(NOTES[(m+4)%16]/2);}
- if(musicmode==1||musicmode==4)perc(n%8==4);else if(n%16==8)perc(0);}
+ if(musicmode==1||musicmode==4||musicmode==6)perc(n%4==2);else if(n%16==8)perc(0);}
 static void fade(int out){*(volatile u16*)0x04000050=0x00FF;for(int i=0;i<=16;i++){*(volatile u16*)0x04000054=out?i:16-i;
   while(REG_VCOUNT>=160);while(REG_VCOUNT<160);}if(!out)*(volatile u16*)0x04000054=0;}
 static u32 rnd(void){rng=rng*1664525+1013904223;return rng>>16;}
@@ -106,7 +106,7 @@ static void msg(const char*a,const char*b){box(8,116,224,40);text(16,124,a,RGB(3
 typedef struct{const char*name,*cls,*esp;int hp,mhp,mp,mmp,atk,def,lv,xp,spd,status,sturn,defending;u16 hair,dress,acc;}Hero;
 static Hero H[4];
 static int gold,potions,ethers,antidotes,bigpotions,feathers,bossdone,mapid,pxx,pyy,dir,steps,battles;
-static int boss2done,chest2done,equiptier;static int boss3done,chest3done,affinity,queststage,questkills;static int heroequip[4];
+static int boss2done,chest2done,equiptier;static int boss3done,chest3done,affinity,queststage,questkills;static int heroequip[4];static int fashionwins,cafedrinks,gardenchest,retmap;
 static void newgame(void){
  const char*nm[4]={"Aria","Lyra","Sana","Kaede"};const char*cl[4]={"Espadachina","Maga","Sanadora","Arquera"};
  const char*es[4]={"Corte Aurora","Nova Estelar","Luz Renaciente","Lluvia de Flechas"};
@@ -116,9 +116,9 @@ static void newgame(void){
  int hp[4]={62,44,50,52},mp[4]={18,34,30,20},at[4]={15,11,9,13},df[4]={7,4,5,6},sp[4]={12,9,10,14};
  for(int i=0;i<4;i++){H[i].name=nm[i];H[i].cls=cl[i];H[i].esp=es[i];H[i].hp=H[i].mhp=hp[i];H[i].mp=H[i].mmp=mp[i];
   H[i].atk=at[i];H[i].def=df[i];H[i].spd=sp[i];H[i].status=0;H[i].sturn=0;H[i].defending=0;H[i].lv=1;H[i].xp=0;H[i].hair=hair[i];H[i].dress=dr[i];H[i].acc=ac[i];}
- gold=120;potions=3;ethers=2;antidotes=1;bigpotions=0;feathers=0;bossdone=0;chestdone=0;boss2done=0;chest2done=0;equiptier=0;boss3done=0;chest3done=0;affinity=0;queststage=0;questkills=0;for(int i=0;i<4;i++)heroequip[i]=0;mapid=0;pxx=15;pyy=12;dir=1;steps=0;battles=0;playframes=0;}
+ gold=120;potions=3;ethers=2;antidotes=1;bigpotions=0;feathers=0;bossdone=0;chestdone=0;boss2done=0;chest2done=0;equiptier=0;boss3done=0;chest3done=0;affinity=0;queststage=0;questkills=0;fashionwins=0;cafedrinks=0;gardenchest=0;retmap=0;for(int i=0;i<4;i++)heroequip[i]=0;mapid=0;pxx=15;pyy=12;dir=1;steps=0;battles=0;playframes=0;}
 /* save SRAM */
-static void save(void){u8 b[128];for(int i=0;i<128;i++)b[i]=0;b[0]='C';b[1]='C';b[2]='G';b[3]='5';
+static void save(void){u8 b[128];for(int i=0;i<128;i++)b[i]=0;b[0]='C';b[1]='C';b[2]='G';b[3]='6';
  int o=4;for(int i=0;i<4;i++){b[o++]=H[i].lv;
   b[o++]=H[i].hp&255;b[o++]=H[i].hp>>8;b[o++]=H[i].mhp&255;b[o++]=H[i].mhp>>8;
   b[o++]=H[i].mp&255;b[o++]=H[i].mp>>8;b[o++]=H[i].mmp&255;b[o++]=H[i].mmp>>8;
@@ -128,20 +128,20 @@ static void save(void){u8 b[128];for(int i=0;i<128;i++)b[i]=0;b[0]='C';b[1]='C';
  for(int k=0;k<4;k++)b[o++]=(steps>>(k*8))&255;
  b[o++]=battles&255;b[o++]=battles>>8;
  for(int k=0;k<4;k++)b[o++]=(playframes>>(k*8))&255;
- b[o++]=boss2done;b[o++]=chest2done;b[o++]=equiptier;b[o++]=boss3done;b[o++]=chest3done;b[o++]=affinity;b[o++]=queststage;b[o++]=questkills;for(int i=0;i<4;i++)b[o++]=heroequip[i];
+ b[o++]=boss2done;b[o++]=chest2done;b[o++]=equiptier;b[o++]=boss3done;b[o++]=chest3done;b[o++]=affinity;b[o++]=queststage;b[o++]=questkills;for(int i=0;i<4;i++)b[o++]=heroequip[i];b[o++]=fashionwins;b[o++]=cafedrinks;b[o++]=gardenchest;
  for(int i=0;i<128;i++)SRAM[i]=b[i];}
 static int load(void){
  if(SRAM[0]!='C'||SRAM[1]!='C'||SRAM[2]!='G')return 0;
- if(SRAM[3]=='5'||SRAM[3]=='4'||SRAM[3]=='3'||SRAM[3]=='2'){newgame();int o=4;
+ if(SRAM[3]=='6'||SRAM[3]=='5'||SRAM[3]=='4'||SRAM[3]=='3'||SRAM[3]=='2'){newgame();int o=4;
   for(int i=0;i<4;i++){H[i].lv=SRAM[o++];H[i].hp=SRAM[o]|(SRAM[o+1]<<8);o+=2;H[i].mhp=SRAM[o]|(SRAM[o+1]<<8);o+=2;
    H[i].mp=SRAM[o]|(SRAM[o+1]<<8);o+=2;H[i].mmp=SRAM[o]|(SRAM[o+1]<<8);o+=2;
    H[i].atk=SRAM[o++];H[i].def=SRAM[o++];H[i].xp=SRAM[o]|(SRAM[o+1]<<8);o+=2;}
   gold=SRAM[o]|(SRAM[o+1]<<8);o+=2;potions=SRAM[o++];ethers=SRAM[o++];bossdone=SRAM[o++];chestdone=SRAM[o++];
-  if(SRAM[3]=='5'||SRAM[3]=='4'||SRAM[3]=='3'){antidotes=SRAM[o++];bigpotions=SRAM[o++];feathers=SRAM[o++];
+  if(SRAM[3]=='6'||SRAM[3]=='5'||SRAM[3]=='4'||SRAM[3]=='3'){antidotes=SRAM[o++];bigpotions=SRAM[o++];feathers=SRAM[o++];
    steps=0;for(int k=0;k<4;k++)steps|=SRAM[o++]<<(k*8);
    battles=SRAM[o]|(SRAM[o+1]<<8);o+=2;
    playframes=0;for(int k=0;k<4;k++)playframes|=SRAM[o++]<<(k*8);
-   if(SRAM[3]=='5'||SRAM[3]=='4'){boss2done=SRAM[o++];chest2done=SRAM[o++];equiptier=SRAM[o++];if(SRAM[3]=='5'){boss3done=SRAM[o++];chest3done=SRAM[o++];affinity=SRAM[o++];queststage=SRAM[o++];questkills=SRAM[o++];for(int i=0;i<4;i++)heroequip[i]=SRAM[o++];}}}}
+   if(SRAM[3]=='6'||SRAM[3]=='5'||SRAM[3]=='4'){boss2done=SRAM[o++];chest2done=SRAM[o++];equiptier=SRAM[o++];if(SRAM[3]=='6'||SRAM[3]=='5'){boss3done=SRAM[o++];chest3done=SRAM[o++];affinity=SRAM[o++];queststage=SRAM[o++];questkills=SRAM[o++];for(int i=0;i<4;i++)heroequip[i]=SRAM[o++];if(SRAM[3]=='6'){fashionwins=SRAM[o++];cafedrinks=SRAM[o++];gardenchest=SRAM[o++];}}}}}
  else if(SRAM[3]=='1'){newgame();int o=4; /* formato v1.0/v1.1 (campos de 8 bits) */
   for(int i=0;i<4;i++){H[i].lv=SRAM[o++];H[i].hp=SRAM[o++];H[i].mhp=SRAM[o++];H[i].mp=SRAM[o++];H[i].mmp=SRAM[o++];H[i].atk=SRAM[o++];H[i].def=SRAM[o++];H[i].xp=SRAM[o++];}
   gold=SRAM[o]|(SRAM[o+1]<<8);o+=2;potions=SRAM[o++];ethers=SRAM[o++];bossdone=SRAM[o++];chestdone=SRAM[o];}
@@ -262,13 +262,57 @@ static const char*TOWER[20]={
 "#............................#",
 "#.............MM.............#",
 "##############################"};
+
+static const char*GARDEN[16]={
+"TTTTTTTTTTTTTTTTTTTTTTTT",
+"T....F....,,....F....T.T",
+"T..TT.....,,..TT.......T",
+"T......F..,,......C....T",
+"T....WW...,,...F.......T",
+"T...WWWW..,,.....TT....T",
+"T...WWWW..,,..F........T",
+"MT........,,......J....T",
+"T..F......,,...........T",
+"T.....TT..,,....F..TT..T",
+"T.........A............T",
+"T..F......,,......G....T",
+"T....gggg.,,...........T",
+"T..TT.....,,...F....C..T",
+"T....F....,,...........T",
+"TTTTTTTTTTTTTTTTTTTTTTTT"};
+static const char*CAFE[10]={
+"wwwwwwwwwwwwww",
+"wsssoooobbbovw",
+"woooooooooooow",
+"woooccccccoovw",
+"woooooooooooow",
+"wvootttotttovw",
+"wooooppppoooow",
+"wvooppppppoovw",
+"woooooooooooow",
+"wwwwwwweewwwww"};
+static const char*PASARELA[14]={
+"wwwwwwwwwwwwwwwwwwww",
+"wssssssssssssssssssw",
+"wooooooooZZoooooooow",
+"wooooooooppppoooooow",
+"wvoooooooppppooooovw",
+"wooooooooppppoooooow",
+"wsoooooooppppooooosw",
+"wooooooooppppoooooow",
+"wvoooooooppppooooovw",
+"wooooooooppppoooooow",
+"wsoooooooppppooooosw",
+"wooooooooppppoooooow",
+"woooooooooooooooooow",
+"wwwwwwwwweewwwwwwwww"};
 typedef struct{const char*const*r;int w,h;}Map;
-static const Map MAPS[10]={{TOWN,40,28},{FIELD,30,20},{CAVE,30,20},{FOREST,30,20},{TOWER,30,20},{DESERT,30,20},{INN,12,9},{SHOP,12,9},{HOMEA,10,8},{HOMEB,10,8}};
+static const Map MAPS[13]={{TOWN,40,28},{FIELD,30,20},{CAVE,30,20},{FOREST,30,20},{TOWER,30,20},{DESERT,30,20},{INN,12,9},{SHOP,12,9},{HOMEA,10,8},{HOMEB,10,8},{CAFE,14,10},{PASARELA,20,14},{GARDEN,24,16}};
 static char tileat(int x,int y){const Map*m=&MAPS[mapid];if(x<0||y<0||x>=m->w||y>=m->h)return 'T';return m->r[y][x];}
 static int solid(char t){switch(t){case 'T':case 'H':case 'h':case 'R':case 'Q':case 'q':case 'r':case 'U':case 'u':case 'W':case 'C':case 'X':case '#':case 'K':case 'B':case 'N':case 'Y':case 'J':case 'Z':case 'V':case 'f':case 'i':case 'w':case 'c':case 't':case 'b':case 's':case 'v':return 1;}return 0;}
 static const char TCH[]=".,FTRHDSWCXgE#KBNMYJZdVQqrUuhOPfieopctbsvw";
 #define NT 42
-static int biome_of(void){return mapid>=6?3:mapid==5?2:(mapid==2||mapid==4)?1:0;}
+static int biome_of(void){return mapid==12?0:mapid>=6?3:mapid==5?2:(mapid==2||mapid==4)?1:0;}
 static void drawtile(int sx,int sy,char t,int wx,int wy){
  int tid=0;for(int i=0;TCH[i];i++)if(TCH[i]==t){tid=i;break;}
  blit_spr(sx,sy,TILE_SPR[biome_of()*NT+tid]);
@@ -317,6 +361,7 @@ static void enemy_draw(int x,int y,int type,int t){
  int bob=(t>>3)&1;blit_spr(x-4,y-6+bob,ENEM_SPR[type]);}
 static void enemy_draw2(int x,int y,int type,int t){enemy_draw(x,y,type,t);}
 static void battle_bg(int t){
+ if(bossfight==4){for(int y=0;y<160;y++)rect(0,y,240,1,RGB(18+y/10,4+y/16,22-y/12));for(int i=0;i<12;i++){int lx=i*22+((t>>2)%22);circ(lx,18+(i%3)*10,4,(i+t/8)%3?RGB(31,16,26):RGB(31,28,10));}rect(0,98,240,62,RGB(24,6,18));for(int i=0;i<8;i++)rect(i*32-((t/2)%32),98,16,62,RGB(30,10,22));return;}
  for(int y=0;y<160;y++){int r=6+y/12,g=8+y/10,b=24-y/14;rect(0,y,240,1,RGB(r>31?31:r,g>31?31:g,b<6?6:b));}
  for(int i=0;i<40;i++)px((i*53+t/8)%240,(i*29)%50,RGB(31,31,28));
  circ(208,26,13,RGB(30,28,22));circ(203,23,11,RGB(12,14,26));
@@ -392,7 +437,8 @@ static int battle(int boss){
  for(int i=0;i<4;i++){H[i].status=0;H[i].sturn=0;H[i].defending=0;}
  const char*en[5]={"Slime Cristal","Murcielago Nube","Golem","Zorro Igneo","Hada Sombria"};
  int ehp[5]={30,24,58,38,34},eat[5]={9,11,13,14,12},edf[5]={2,1,6,3,2},exp_[5]={14,16,26,22,24},eg[5]={18,22,34,30,28},esp[5]={7,15,6,13,11};
- if(boss==3){ne=1;E[0].name="Rey de Arena";E[0].hp=E[0].mhp=820;E[0].atk=27;E[0].def=13;E[0].xp=650;E[0].gold=1000;E[0].type=13;E[0].spd=12;E[0].status=0;E[0].sturn=0;}
+ if(boss==4){ne=1;E[0].name="Diva Prisma";E[0].hp=E[0].mhp=430+fashionwins*70;E[0].atk=21+fashionwins*2;E[0].def=9;E[0].xp=260;E[0].gold=350;E[0].type=9;E[0].spd=14;E[0].status=0;E[0].sturn=0;}
+ else if(boss==3){ne=1;E[0].name="Rey de Arena";E[0].hp=E[0].mhp=820;E[0].atk=27;E[0].def=13;E[0].xp=650;E[0].gold=1000;E[0].type=13;E[0].spd=12;E[0].status=0;E[0].sturn=0;}
  else if(boss==2){ne=1;E[0].name="Reina Sombra";E[0].hp=E[0].mhp=560;E[0].atk=23;E[0].def=10;E[0].xp=420;E[0].gold=700;E[0].type=9;E[0].spd=13;E[0].status=0;E[0].sturn=0;}
  else if(boss){ne=1;E[0].name="Guardian del Cristal";E[0].hp=E[0].mhp=260;E[0].atk=17;E[0].def=7;E[0].xp=160;E[0].gold=300;E[0].type=5;E[0].spd=10;E[0].status=0;E[0].sturn=0;}
  else{ne=1+rndn(3);for(int i=0;i<ne;i++){int ty=mapid==5?10+rndn(3):mapid>=3?6+rndn(3):mapid==2?2+rndn(3):rndn(5);
@@ -423,7 +469,7 @@ static int battle(int boss){
       if(HIT(K_A))break;}
      int ex=18+(target%2)*44,ey=34+target*30;
      if(menu==6){if(boss){battle_msg(t,"No puedes huir del jefe!");continue;}
-      if(rndn(100)<70){battle_msg(t,"Escaparon!");musicmode=(mapid==2||mapid==4)?3:mapid==5?4:0;return 0;}
+      if(rndn(100)<70){battle_msg(t,"Escaparon!");musicmode=mapid==11?6:mapid==10?5:(mapid==2||mapid==4)?3:mapid==5?4:0;return 0;}
       battle_msg(t,"No pudieron escapar!");done=1;continue;}
      if(menu==4){H[hi].defending=1;char b[40];b[0]=0;scat(b,H[hi].name);scat(b," se defiende.");battle_msg(t,b);done=1;continue;}
      if(menu==3){int sel2=0,cancel=0;const char*inm[5]={"Pocion x","Pocion G x","Eter x","Antidoto x","Pluma x"};
@@ -526,8 +572,8 @@ static int battle(int boss){
     beep(2093,9);battle_msg(t,lb);
     if(learned[i]>=0){char sb[48];sb[0]=0;scat(sb,H[i].name);scat(sb," aprende ");scat(sb,SPN[i][learned[i]]);scat(sb,"!");
      battle_msg(t,sb);}}
-   musicmode=(mapid==2||mapid==4)?3:mapid==5?4:0;return 1;}
-  if(!alive_heroes()){musicmode=(mapid==2||mapid==4)?3:mapid==5?4:0;return -1;}
+   musicmode=mapid==11?6:mapid==10?5:(mapid==2||mapid==4)?3:mapid==5?4:0;return 1;}
+  if(!alive_heroes()){musicmode=mapid==11?6:mapid==10?5:(mapid==2||mapid==4)?3:mapid==5?4:0;return -1;}
  }
 }
 /* exploration: smooth pixel movement like Pokemon/FF */
@@ -544,9 +590,12 @@ static void setpos(int x,int y){ptx=x;pty=y;ppx=x*16;ppy=y*16;mvl=0;turnt=0;}
 static int npc_at(int tx,int ty){
  if(!mapid){for(int i=0;i<4;i++){if(ntx[i]==tx&&nty[i]==ty)return i+1;
    if(nmv[i]>0&&ntx[i]-ndx[i]==tx&&nty[i]-ndy[i]==ty)return i+1;}}
- else if(mapid>=6&&INPC[mapid-6].x==tx&&INPC[mapid-6].y==ty)return 5;
+ else if(mapid>=6&&mapid<=9&&INPC[mapid-6].x==tx&&INPC[mapid-6].y==ty)return 5;
+ else if(mapid==10&&tx==6&&ty==2)return 6;
+ else if(mapid==11&&tx==9&&ty==2)return 7;
+ else if(mapid==12&&tx==12&&ty==8)return 8;
  return 0;}
-static const char*mapname(void){return mapid==0?"Ciudad Aurora":mapid==1?"Campo Cristal":mapid==2?"Cueva Cristal":mapid==3?"Bosque Este":mapid==4?"Torre Sombra":mapid==5?"Desierto Sol":mapid==6?"Posada":mapid==7?"Tienda":"Casa";}
+static const char*mapname(void){return mapid==0?"Ciudad Aurora":mapid==1?"Campo Cristal":mapid==2?"Cueva Cristal":mapid==3?"Bosque Este":mapid==4?"Torre Sombra":mapid==5?"Desierto Sol":mapid==6?"Posada":mapid==7?"Tienda":mapid==10?"Cafe Cristal":mapid==11?"Pasarela Prisma":mapid==12?"Jardin Aurora":"Casa";}
 static void draw_world(int t){
  const Map*m=&MAPS[mapid];int mw=m->w*16,mh=m->h*16;
  int camx=ppx-112,camy=ppy-72;
@@ -557,10 +606,21 @@ static void draw_world(int t){
  int tx1=((camx+239)>>4)+1,ty1=((camy+159)>>4)+1;if(tx1>m->w)tx1=m->w;if(ty1>m->h)ty1=m->h;
  for(int ty=ty0;ty<ty1;ty++)for(int tx=tx0;tx<tx1;tx++)
   drawtile_c(tx*16-camx,ty*16-camy,tileat(tx,ty),tx,ty);
+ /* v1.8.0: brillos, petalos, vapor del cafe y luces de pasarela */
+ for(int i=0;i<18;i++){int sx=(i*37+(gframe>>2))%240,sy=(i*29+(gframe>>3))%160;
+  px(sx,sy,mapid==11?RGB(31,20,28):mapid==10?RGB(31,27,18):RGB(31,22,28));}
+ if(mapid==12){for(int ty=ty0;ty<ty1;ty++)for(int tx=tx0;tx<tx1;tx++){char tt=tileat(tx,ty);int sx=tx*16-camx,sy=ty*16-camy;
+  if(tt=='A'){rect(sx+1,sy,14,16,RGB(20,10,6));rect(sx+3,sy+2,10,14,RGB(31,20,10));text(sx+4,sy+4,"C",RGB(31,31,31));}
+  if(tt=='G'){rect(sx,sy,16,16,RGB(24,6,20));frame(sx+1,sy+1,14,14,RGB(31,20,28));text(sx+4,sy+4,"M",RGB(31,28,10));}}}
+ if(mapid==10)for(int i=0;i<6;i++){int sx=52+i*22,sy=58-((gframe>>2)+i*7)%22;circ(sx,sy,3,RGB(28,28,30));}
+ if(mapid==11)for(int i=0;i<10;i++){int sx=i*24+8,sy=10+(i%2)*8;circ(sx,sy,4,((gframe>>3)+i)%3?RGB(31,16,28):RGB(31,28,10));}
  if(!mapid){
   for(int i=0;i<4;i++){npcpx[i]=ntx[i]*16-ndx[i]*nmv[i];npcpy[i]=nty[i]*16-ndy[i]*nmv[i];
    obj_set(i,npcpx[i]-camx,npcpy[i]-camy-10,NPCS[i].who,npcdir[i],nmv[i]>0?((nmv[i]>>3)&1):0);}}
- else if(mapid>=6){const Npc*n=&INPC[mapid-6];obj_set(0,n->x*16-camx,n->y*16-camy-10,n->who,1,0);for(int i=1;i<4;i++)obj_set(i,-32,-32,0,0,0);}
+ else if(mapid>=6&&mapid<=9){const Npc*n=&INPC[mapid-6];obj_set(0,n->x*16-camx,n->y*16-camy-10,n->who,1,0);for(int i=1;i<4;i++)obj_set(i,-32,-32,0,0,0);}
+ else if(mapid==10){obj_set(0,6*16-camx,2*16-camy-10,2,1,0);obj_set(1,3*16-camx,7*16-camy-10,1,3,0);obj_set(2,10*16-camx,7*16-camy-10,3,2,0);obj_set(3,-32,-32,0,0,0);}
+ else if(mapid==11){obj_set(0,9*16-camx,2*16-camy-10,1,1,(gframe>>4)&1);for(int i=1;i<4;i++)obj_set(i,-32,-32,0,0,0);}
+ else if(mapid==12){obj_set(0,12*16-camx,8*16-camy-10,3,1,0);for(int i=1;i<4;i++)obj_set(i,-32,-32,0,0,0);}
  else for(int i=0;i<4;i++)obj_set(i,-32,-32,0,0,0);
  obj_set(4,ppx-camx,ppy-camy-10,0,face,mvl>0?((mvl>>3)&1):moving?((walkf>>3)&1):0);
  obj_world=1;
@@ -604,6 +664,47 @@ static void shop_menu(int inn){
     else msg("Sin oro suficiente.","");continue;}
    save();msg("Partida guardada!","Continua desde el titulo.");}}
 }
+
+static void gameover(void);
+static void cafe_menu(void){
+ int sel=0;const char*it[6]={"Cafe cristal 20G","Te aurora 15G","Pastel estrella 25G","Charlar un rato","Guardar partida","Salir"};
+ while(1){poll();for(int y=0;y<160;y++)rect(0,y,240,1,RGB(16+y/14,8+y/18,10));
+  box(18,8,204,144);ctext(14,"CAFE CRISTAL",RGB(31,24,12));portrait(28,42,2);
+  for(int i=0;i<6;i++)text(84,34+i*15,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
+  text(76,34+sel*15,">",RGB(31,28,8));
+  char b[40];b[0]=0;scat(b,"Oro ");ncat(b,gold);scat(b,"  Afin ");ncat(b,affinity);ctext(132,b,RGB(31,24,16));
+  if(HIT(K_U))sel=(sel+5)%6;if(HIT(K_D))sel=(sel+1)%6;flip();
+  if(HIT(K_B))return;
+  if(HIT(K_A)){if(sel==5)return;
+   if(sel==3){const char*ch[4]={"Lyra: Este cafe sabe a nube.","Sana: Hoy no hay prisa.","Kaede: El jardin esta precioso.","Aria: Brindemos por nosotras."};
+    msg(ch[rndn(4)],"Un rato de paz.");continue;}
+   if(sel==4){save();msg("Partida guardada!","");continue;}
+   int price=sel==0?20:sel==1?15:25;
+   if(gold<price){msg("Sin oro suficiente.","");continue;}
+   gold-=price;cafedrinks++;
+   if(sel==0){for(int i=0;i<4;i++){H[i].mp+=15;if(H[i].mp>H[i].mmp)H[i].mp=H[i].mmp;}msg("Cafe cristal!","MP +15 a todas.");}
+   if(sel==1){if(affinity<10)affinity++;msg("Te aurora calentito.","Afinidad +1!");}
+   if(sel==2){for(int i=0;i<4;i++)if(H[i].hp>0){H[i].hp+=40;if(H[i].hp>H[i].mhp)H[i].hp=H[i].mhp;}msg("Pastel estrella!","HP +40 a todas.");}
+   save();}}
+}
+static void fashion_menu(void){
+ int sel=0;const char*it[4]={"Estilo Rosa","Estilo Azul","Estilo Dorado","Salir"};
+ while(1){poll();for(int y=0;y<160;y++)rect(0,y,240,1,RGB(20+y/12,4,22-y/14));
+  for(int i=0;i<10;i++)circ(i*24+12,18+(i%2)*10,4,((gframe>>3)+i)%3?RGB(31,16,28):RGB(31,28,10));
+  box(24,34,192,104);ctext(42,"PELEA POR LA MODA",RGB(31,20,28));portrait(34,66,1);
+  for(int i=0;i<4;i++)text(92,62+i*15,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
+  text(84,62+sel*15,">",RGB(31,28,8));
+  char b[36];b[0]=0;scat(b,"Coronas: ");ncat(b,fashionwins);ctext(124,b,RGB(31,24,16));
+  if(HIT(K_U))sel=(sel+3)%4;if(HIT(K_D))sel=(sel+1)%4;flip();
+  if(HIT(K_B))return;
+  if(HIT(K_A)){if(sel==3)return;
+   msg("Diva Prisma: Ese estilo?!","La pasarela decidira!");
+   int r=battle(4);
+   if(r==1){fashionwins++;if(affinity<10)affinity++;save();
+    msg("Corona de la moda!","Afinidad +1. Revancha cuando quieras.");}
+   else if(r<0)gameover();
+   return;}}
+}
 static void ending2(int ch){
  for(int t=0;t<600;t++){poll();
   for(int y=0;y<160;y++)rect(0,y,240,1,RGB(6+y/14,8+y/12,22-y/16));
@@ -632,11 +733,15 @@ static void arrive(int*cool){
   else if(mapid==5)warp(3,14,17,0,0);
   else warp(0,19,26,0,0);
   *cool=2;}
- else if(tl=='M'){if(mapid==3)warp(1,27,8,2,0);else if(mapid==4)warp(3,26,17,0,0);*cool=2;}
+ else if(tl=='M'){if(mapid==0){warp(12,1,7,3,0);msg("Jardin Aurora","Cafe y Pasarela Prisma!");}
+  else if(mapid==12)warp(0,37,14,2,0);
+  else if(mapid==3)warp(1,27,8,2,0);else if(mapid==4)warp(3,26,17,0,0);*cool=2;}
+ else if(mapid==12&&tl=='A'){retmap=12;retx=10;rety=11;warp(10,6,8,0,5);msg("Cafe Cristal","Pasa, ponte comoda.");*cool=2;}
+ else if(mapid==12&&tl=='G'){retmap=12;retx=18;rety=12;warp(11,9,12,0,6);msg("Pasarela Prisma","Habla con la Diva!");*cool=2;}
  else if(!mapid&&(tl=='D'||tl=='S'||tl=='O'||tl=='P')){
-  int m=tl=='D'?6:tl=='S'?7:tl=='O'?8:9;retx=ptx;rety=pty;
+  int m=tl=='D'?6:tl=='S'?7:tl=='O'?8:9;retmap=0;retx=ptx;rety=pty;
   warp(m,MAPS[m].w/2-1,MAPS[m].h-2,0,0);}
- else if(mapid>=6&&tl=='e')warp(0,retx,rety+1,1,0);
+ else if(mapid>=6&&tl=='e'){if(mapid==10||mapid==11)warp(12,retx,rety,1,0);else warp(0,retx,rety+1,1,0);}
  else if((mapid==1||mapid==3||mapid==5)&&tl=='g'&&*cool<=0){if(rndn(100)<10){int r=battle(0);if(r<0)gameover();*cool=3;}}
  else if(((mapid==2&&!bossdone)||(mapid==4&&!boss2done))&&tl=='.'&&*cool<=0){if(rndn(100)<8){int r=battle(0);if(r<0)gameover();*cool=4;}}
 }
@@ -678,7 +783,7 @@ static void explore(void){
       u16 cc=solid(tt)?RGB(16,16,24):tt=='g'?RGB(8,24,10):tt=='W'?RGB(8,16,30):RGB(24,22,16);
       rect(ox+tx2*cs,oy+ty2*cs,cs,cs,cc);}
      rect(ox+ptx*cs,oy+pty*cs,cs,cs,RGB(31,10,20));}
-    ctext(122,boss3done?"Todo en paz.":boss2done?"Pista: Desierto Sol (sur)":bossdone?"Pista: Torre Sombra (este)":"Pista: la cueva (norte)",RGB(31,31,24));
+    ctext(122,mapid==12?"Cafe sur - Moda este":boss3done?"Jardin: este del pueblo":boss2done?"Pista: Desierto Sol (sur)":bossdone?"Pista: Torre Sombra (este)":"Pista: la cueva (norte)",RGB(31,31,24));
     ctext(136,queststage==1?"Lyra: vence enemigos, vuelve":queststage==2?"Mision Lyra completada":"Habla con Lyra (mision)",RGB(28,28,20));
     ctext(148,"SELECT o B para volver",RGB(24,24,28));flip();
     if(HIT(K_B)||HIT(K_SEL))break;}}
@@ -722,7 +827,11 @@ static void explore(void){
       else if(queststage==1){char qb[36];qb[0]=0;scat(qb,"Lyra: Llevan ");ncat(qb,questkills);scat(qb," de 6 enemigos.");msg(qb,"Sigue asi!");}
       else msg("Lyra: Gracias por todo!","Eres la mejor, Aria.");}
     else talk(NPCS[i].who,bossdone?NPC_DONE[i]:NPCS[i].line,t);}
-   else if(k==5||(mapid>=6&&tl=='c')){if(mapid==6)shop_menu(1);else if(mapid==7)shop_menu(0);else talk(INPC[mapid-6].who,INPC[mapid-6].line,t);}
+   else if(mapid==10&&(k==6||tl=='c'))cafe_menu();
+   else if(mapid==11&&(k==7||tl=='Z'))fashion_menu();
+   else if(mapid==12&&k==8)talk(3,"Kaede: Cafe al sur, moda al este.",t);
+   else if(mapid==12&&tl=='J'){if(gardenchest)msg("Cofre vacio.","");else{gardenchest=1;bigpotions++;feathers++;gold+=300;if(gold>9999)gold=9999;beep(1568,9);msg("Cofre del jardin:","Pocion G, pluma y 300G!");save();}}
+   else if(k==5||(mapid>=6&&mapid<=9&&tl=='c')){if(mapid==6)shop_menu(1);else if(mapid==7)shop_menu(0);else talk(INPC[mapid-6].who,INPC[mapid-6].line,t);}
    else if(!mapid&&tl=='i'){int n=4;for(int q=0;q<4;q++)if(fx==TOWN_DOORS[q][0]+2&&fy==TOWN_DOORS[q][1]+1)n=q;msg(SIGN_A[n],SIGN_B[n]);}
    else if(mapid==1&&tl=='X'){warp(2,14,17,0,3);msg("Cueva del Cristal","Mision: busca al Guardian");}
    else if(mapid==2&&tl=='K'){if(chestdone)msg("Cofre vacio.","");else{chestdone=1;potions+=2;gold+=120;if(gold>9999)gold=9999;beep(1568,9);
@@ -758,7 +867,7 @@ static void title(void){
   for(int i=0;i<7;i++){int cx=62+i*18;tri(cx,58+bob-(i%3)*6,12,26,RGB(10,24,30));px(cx+6,60+bob-(i%3)*6,RGB(31,31,31));}
   rect(0,140,240,20,RGB(6,12,20));for(int i=0;i<8;i++)line(i*34-(t%34),140,i*34-(t%34)+16,160,RGB(10,18,28));
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"GBA v1.7.0 - Capitulos 1 a 3",RGB(31,31,31));
+  ctext(50,"v1.8.0 Cafe Jardin Moda",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
   if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;
