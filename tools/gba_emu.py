@@ -67,7 +67,7 @@ class GBA:
                 v = d[(y*240+x)*2] | (d[(y*240+x)*2+1] << 8)
                 px[x,y] = ((v&31)<<3, ((v>>5)&31)<<3, ((v>>10)&31)<<3)
         im.resize((480,320), Image.NEAREST).save(path)
-    def sram(s): return bytes(s.mu.mem_read(0x0E000000, 64))
+    def sram(s): return bytes(s.mu.mem_read(0x0E000000, 256))
 
 def run_flips(g, n, keyfn=None):
     g.keyfn = keyfn; g.stop_at = n

@@ -7,6 +7,29 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v2.1.0 - Archipielago (funciones de la ROM de referencia)
+- **Diario del Archipielago (SELECT):** capitulo, objetivo, isla objetivo,
+  reliquias/sellos/runas, coronas y equipo; paginas Diario / Minimapa /
+  **Rutas del Archipielago** con barco a las islas desbloqueadas.
+- **9 islas, 9 puertos:** Ciudad Aurora y Campo/Cueva Cristal mas 7 islas
+  nuevas explorables (Coral, Fulgor, Loto, Bruma, Ruinas, Nube y Celeste),
+  cada una con puerto de regreso, guia, cofre (reliquia/sello/runa),
+  encuentros propios y jefe de altar (Leviatan Coral, Dragon de Fulgor,
+  Titan de Loto, Bruja de Bruma, Reina de Ruinas, Caballero Carmesi y
+  Oraculo de Cristal). Se desbloquean avanzando los capitulos.
+- **3 reliquias, 3 sellos y 3 runas** repartidos en cofres y jefes de isla.
+- **Elige clase por heroe:** 8 roles con habilidades unicas (Espadachina,
+  Maga, Sanadora, Arquera, Paladina, Druida, Invocadora y Ladrona) al crear
+  partida y cambiables en la posada; pasivas en batalla (critico de la
+  Ladrona, aguante de la Paladina, regeneracion de MP de la Druida,
+  curacion reforzada de la Sanadora, invocaciones baratas de la Invocadora).
+- **Invocaciones (12 MP)** en el menu de batalla: Luna, Tormenta, Eco,
+  Raices Vitales, Muro Sagrado, Llamado Astral y Danza de Sombras.
+- **Equipo 4 activos / hasta 6:** Izan (Isla Coral) y Dario (Isla Fulgor)
+  se unen al grupo; en Equipo, SELECT cambia la formacion.
+- **Buscar (L):** tesoros ocultos en hierba alta y flores.
+- Guardado `CCG8`; sigue cargando `CCG7` y anteriores. ROM sigue en 4 MB.
+
 ## v2.0.0 - Edicion comercial (4 MB)
 - **ROM de 4 MB** como las comerciales de GBA (antes 256 KB), y el peso es
   contenido real, no relleno: fondos pintados + musica muestreada.
