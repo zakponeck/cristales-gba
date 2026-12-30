@@ -1,0 +1,6 @@
+/* Generado por tools/make_media.py. No editar a mano. */
+extern const unsigned char MEDIA_BIN[];
+#define BG_BYTES 76800
+static const int BG_OFF[13]={0,76800,153600,230400,307200,384000,460800,537600,614400,691200,768000,844800,921600};
+static const int TRK_OFF[8]={998400,1279268,1491820,1866312,2280224,2542368,2884296,3130056};
+static const int TRK_FRAMES[8]={1023,774,1365,1508,955,1246,895,1146};

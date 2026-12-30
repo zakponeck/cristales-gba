@@ -7,6 +7,24 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v2.0.0 - Edicion comercial (4 MB)
+- **ROM de 4 MB** como las comerciales de GBA (antes 256 KB), y el peso es
+  contenido real, no relleno: fondos pintados + musica muestreada.
+- **13 fondos pintados de pantalla completa** (240x160, RGB555) en
+  `assets/bg/*.png`: titulo, campo, cueva, bosque, torre, desierto, lago,
+  volcan, niebla, castillo, santuario, cafe y pasarela. Se usan en el titulo,
+  en batalla segun la zona, en posada/tienda/cafe/pasarela y en el final.
+- **Musica PCM DirectSound**: 8 temas muestreados a 16384 Hz (pueblo, batalla,
+  titulo, cueva/torre, desierto/volcan, cafe/lago, pasarela y tema final del
+  Santuario), de 13 a 25 segundos en bucle, con melodia, arpegio, pad de
+  acordes, bajo y bateria. DMA1 alimenta el FIFO A; los efectos siguen en PSG.
+- **Clima y detalles por zona**: lluvia en Lago Luna, brasas en Volcan Rubi,
+  bancos de niebla en Ruinas, nieve en Castillo Cielo, hojas en el Bosque y
+  arena en el Desierto.
+- Generador reproducible: `python3 tools/make_media.py` (pillow + numpy)
+  regenera fondos, temas, `src/media.bin`, `src/media.h` y `src/media.s`.
+- Guardado `CCG7` sin cambios; compatible con partidas anteriores.
+
 ## v1.9.0 - 8 capitulos (FINAL)
 - **Capitulo 4 - Lago Luna:** portal este del Desierto Sol (tras el Rey de Arena). Enemigos Pez Luna, Ninfa Lago y Tortuga Coral; jefe **Sirena Luna** (1050 HP); cofre nuevo.
 - **Capitulo 5 - Volcan Rubi:** Lagarto Lava, Murcielago Ceniza y Golem Magma; jefe **Dragon Rubi** (1350 HP).

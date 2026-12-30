@@ -7,31 +7,38 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 static u16 *BB=(u16*)0x02000000;
 #include "font.h"
 #include "sprites.h"
+#include "media.h"
+static void draw_bg(int idx){const u32*src=(const u32*)(MEDIA_BIN+BG_OFF[idx]);u32*dst=(u32*)BB;
+ for(int i=0;i<19200;i++)dst[i]=src[i];}
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
 static u32 rng=1234567;
+static int mapid;
 static int gframe,musicmode,chestdone,shake,playframes;
-static const unsigned short NOTES[16]={1046,1175,1319,1397,1568,1760,1976,2093,1568,1760,2093,1760,1568,1397,1319,1175};
-static void snd_init(void){*(volatile u16*)0x04000084=0x0080;*(volatile u16*)0x04000080=0xFF77;*(volatile u16*)0x04000082=0xFF02;
- /* canal 3: onda muestreada propia (armonia) */
- *(volatile u16*)0x04000070=0x0040;
- {static const u8 wv[16]={0x01,0x23,0x45,0x67,0x89,0xAB,0xCD,0xEF,0xFE,0xDC,0xBA,0x98,0x76,0x54,0x32,0x10};
-  for(int i=0;i<16;i++)*(volatile u8*)(0x04000090+i)=wv[i];}
- *(volatile u16*)0x04000070=0x00C0;}
-static void wave(int hz){int f=2048-(2097152/hz);if(f<0)f=0;if(f>2047)f=2047;
- *(volatile u16*)0x04000072=0x2000;*(volatile u16*)0x04000074=0x8000|f;}
+static void snd_init(void){*(volatile u16*)0x04000084=0x0080; /* SOUNDCNT_X: sonido on */
+ *(volatile u16*)0x04000080=0xFF77; /* PSG L/R volumen */
+ *(volatile u16*)0x04000082=0x0B06; /* DirectSound A: vol 100%, L+R, reset FIFO */
+ *(volatile u16*)0x04000100=64512;  /* Timer0: 16384 Hz para el PCM */
+ *(volatile u16*)0x04000102=0x0080;}
 static void beep(int hz,int vol){int f=2048-(131072/hz);if(f<0)f=0;if(f>2047)f=2047;
  *(volatile u16*)0x04000060=0;*(volatile u16*)0x04000062=(vol<<12)|(2<<6)|0x20;*(volatile u16*)0x04000064=0x8000|f;}
-static void bass(int hz){int f=2048-(131072/hz);if(f<0)f=0;if(f>2047)f=2047;
- *(volatile u16*)0x04000068=0;*(volatile u16*)0x0400006A=(3<<12)|(1<<6)|0x20;*(volatile u16*)0x0400006C=0x8000|f;}
-static void perc(int open_){*(volatile u16*)0x04000078=0;*(volatile u16*)0x0400007A=(open_?6:3)<<12|0x20|(open_?0:8);*(volatile u16*)0x0400007C=0x8000|(open_?3:6);}
-static void music_tick(void){if(gframe%7)return;int n=(gframe/7)%32;
- if(!(n&1)){int m=n/2;
-  if(musicmode==1)beep(NOTES[(m*3)%16]/2,5);else if(musicmode==2)beep(NOTES[m],4);
-  else if(musicmode==3)beep(NOTES[(m/2*5+3)%16]/4,4);else if(musicmode==4)beep(NOTES[(m*5+2)%16]/2,4);else if(musicmode==5)beep(NOTES[(m*2+1)%16]/2,3);else if(musicmode==6)beep(NOTES[(m*7+4)%16],5);else beep(NOTES[m]/2,3);
-  bass(NOTES[(m/4*4)%16]/4);wave(NOTES[(m+4)%16]/2);}
- if(musicmode==1||musicmode==4||musicmode==6)perc(n%4==2);else if(n%16==8)perc(0);}
+/* Musica PCM muestreada: 8 temas en la ROM, DMA1 alimenta el FIFO A en bucle.
+   musicmode: 0 pueblo/campo 1 batalla 2 titulo 3 cueva/torre 4 desierto
+   5 cafe 6 pasarela 7 final (Santuario). */
+static int cur_track=-1,track_frames;
+static void music_tick(void){
+ int trk=(mapid==17&&musicmode==3)?7:(mapid==13&&musicmode==0)?5:musicmode;
+ if(trk<0||trk>7)trk=0;
+ if(trk!=cur_track||track_frames>=TRK_FRAMES[trk]-6){
+  cur_track=trk;track_frames=0;
+  *(volatile u16*)0x040000BA=0;                       /* DMA1 off */
+  *(volatile u32*)0x040000B0=(u32)(MEDIA_BIN+TRK_OFF[trk]);
+  *(volatile u32*)0x040000B4=0x040000A0;              /* FIFO A */
+  *(volatile u16*)0x040000B8=4;
+  *(volatile u16*)0x04000082=0x0B06;                  /* reset FIFO */
+  *(volatile u16*)0x040000BA=0xB640;                  /* repeat+32bit+sound timing+on */
+ }else track_frames++;}
 static void fade(int out){*(volatile u16*)0x04000050=0x00FF;for(int i=0;i<=16;i++){*(volatile u16*)0x04000054=out?i:16-i;
-  while(REG_VCOUNT>=160);while(REG_VCOUNT<160);}if(!out)*(volatile u16*)0x04000054=0;}
+  while(REG_VCOUNT>=160);while(REG_VCOUNT<160);music_tick();}if(!out)*(volatile u16*)0x04000054=0;}
 static u32 rnd(void){rng=rng*1664525+1013904223;return rng>>16;}
 static int rndn(int n){return rnd()%n;}
 static void vsync(void){while(REG_VCOUNT>=160);while(REG_VCOUNT<160);}
@@ -105,7 +112,7 @@ static void msg(const char*a,const char*b){box(8,116,224,40);text(16,124,a,RGB(3
 /* heroes */
 typedef struct{const char*name,*cls,*esp;int hp,mhp,mp,mmp,atk,def,lv,xp,spd,status,sturn,defending;u16 hair,dress,acc;}Hero;
 static Hero H[4];
-static int gold,potions,ethers,antidotes,bigpotions,feathers,bossdone,mapid,pxx,pyy,dir,steps,battles;
+static int gold,potions,ethers,antidotes,bigpotions,feathers,bossdone,pxx,pyy,dir,steps,battles;
 static int boss2done,chest2done,equiptier;static int boss3done,chest3done,affinity,queststage,questkills;static int heroequip[4];static int fashionwins,cafedrinks,gardenchest,retmap;static int bossx[5],chestx[5]; /* caps 4-8 */
 static void newgame(void){
  const char*nm[4]={"Aria","Lyra","Sana","Kaede"};const char*cl[4]={"Espadachina","Maga","Sanadora","Arquera"};
@@ -466,15 +473,11 @@ static void enemy_draw(int x,int y,int type,int t){
  int bob=(t>>3)&1;blit_spr(x-4,y-6+bob,ENEM_SPR[type]);}
 static void enemy_draw2(int x,int y,int type,int t){enemy_draw(x,y,type,t);}
 static void battle_bg(int t){
- if(bossfight==4){for(int y=0;y<160;y++)rect(0,y,240,1,RGB(18+y/10,4+y/16,22-y/12));for(int i=0;i<12;i++){int lx=i*22+((t>>2)%22);circ(lx,18+(i%3)*10,4,(i+t/8)%3?RGB(31,16,26):RGB(31,28,10));}rect(0,98,240,62,RGB(24,6,18));for(int i=0;i<8;i++)rect(i*32-((t/2)%32),98,16,62,RGB(30,10,22));return;}
- for(int y=0;y<160;y++){int r=6+y/12,g=8+y/10,b=24-y/14;rect(0,y,240,1,RGB(r>31?31:r,g>31?31:g,b<6?6:b));}
- for(int i=0;i<40;i++)px((i*53+t/8)%240,(i*29)%50,RGB(31,31,28));
- circ(208,26,13,RGB(30,28,22));circ(203,23,11,RGB(12,14,26));
- for(int i=0;i<5;i++){int mx=i*56-((t/4)%56);tri(mx,44,64,42,RGB(10,12,24));tri(mx+22,44,20,14,RGB(24,26,30));}
- for(int i=0;i<6;i++){int mx=i*48-((t/2)%48);tri(mx,66,52,34,RGB(8,16,16));}
- rect(0,98,240,62,RGB(7,18,9));
- for(int i=0;i<7;i++)rect(0,102+i*9,240,2,RGB(9,22,11));
- for(int i=0;i<26;i++){int gx=(i*37)%240,gy=104+(i*23)%50;px(gx,gy,RGB(31,20,24));px(gx+2,gy+1,RGB(31,27,10));}
+ int idx=bossfight==4?12:mapid==13?6:mapid==14?7:mapid==15?8:mapid==16?9:mapid==17?10:
+  mapid==2?2:mapid==3?3:mapid==4?4:mapid==5?5:1;
+ draw_bg(idx);
+ for(int i=0;i<22;i++){int sx=(i*43+(t>>2))%240,sy=(i*31+(t>>3))%104;
+  px(sx,sy,mapid==14?RGB(31,22,8):RGB(31,31,26));}
 }
 static void bar(int x,int y,int w,int v,int mx,u16 c){rect(x,y,w,5,RGB(6,6,10));int f=mx?w*v/mx:0;if(f<0)f=0;if(f>w)f=w;rect(x,y,f,5,c);frame(x,y,w,5,RGB(24,24,24));}
 static const char*status_tag(int st){return st==1?"VEN":st==2?"Zzz":st==3?"ATUR":"";}
@@ -726,8 +729,14 @@ static void draw_world(int t){
  for(int ty=ty0;ty<ty1;ty++)for(int tx=tx0;tx<tx1;tx++)
   drawtile_c(tx*16-camx,ty*16-camy,tileat(tx,ty),tx,ty);
  /* v1.8.0: brillos, petalos, vapor del cafe y luces de pasarela */
- for(int i=0;i<18;i++){int sx=(i*37+(gframe>>2))%240,sy=(i*29+(gframe>>3))%160;
-  px(sx,sy,mapid==11?RGB(31,20,28):mapid==10?RGB(31,27,18):RGB(31,22,28));}
+ for(int i=0;i<26;i++){int sx=(i*37+(gframe>>2))%240,sy=(i*29+(gframe>>3))%160;
+  if(mapid==13)line(sx,sy,sx-2,sy+5,RGB(18,26,31));            /* lluvia Lago Luna */
+  else if(mapid==14)px(sx,159-sy,RGB(31,20,6));               /* brasas Volcan */
+  else if(mapid==15)rect(sx,sy,14,2,RGB(24,27,31));           /* niebla */
+  else if(mapid==16)px(sx,sy,RGB(31,31,31));                  /* nieve Castillo */
+  else if(mapid==3)px(sx,sy,RGB(16,28,12));                   /* hojas Bosque */
+  else if(mapid==5)line(sx,sy,sx+4,sy,RGB(31,26,16));         /* arena Desierto */
+  else px(sx,sy,mapid==11?RGB(31,20,28):mapid==10?RGB(31,27,18):RGB(31,22,28));}
  if(mapid==12){for(int ty=ty0;ty<ty1;ty++)for(int tx=tx0;tx<tx1;tx++){char tt=tileat(tx,ty);int sx=tx*16-camx,sy=ty*16-camy;
   if(tt=='A'){rect(sx+1,sy,14,16,RGB(20,10,6));rect(sx+3,sy+2,10,14,RGB(31,20,10));text(sx+4,sy+4,"C",RGB(31,31,31));}
   if(tt=='G'){rect(sx,sy,16,16,RGB(24,6,20));frame(sx+1,sy+1,14,14,RGB(31,20,28));text(sx+4,sy+4,"M",RGB(31,28,10));}}}
@@ -749,7 +758,7 @@ static void draw_world(int t){
 }
 static void shop_menu(int inn){
  int sel=0;while(1){poll();
-  for(int y=0;y<160;y++)rect(0,y,240,1,RGB(8,8,18+y/16));
+  draw_bg(inn?11:1);
   box(14,6,212,150);ctext(10,inn?"POSADA AURORA":"TIENDA CRISTAL",RGB(31,28,12));
   portrait(22,40,inn?2:1);
   const char*it[12];int pr[12];
@@ -788,7 +797,7 @@ static void shop_menu(int inn){
 static void gameover(void);
 static void cafe_menu(void){
  int sel=0;const char*it[6]={"Cafe cristal 20G","Te aurora 15G","Pastel estrella 25G","Charlar un rato","Guardar partida","Salir"};
- while(1){poll();for(int y=0;y<160;y++)rect(0,y,240,1,RGB(16+y/14,8+y/18,10));
+ while(1){poll();draw_bg(11);
   box(18,8,204,144);ctext(14,"CAFE CRISTAL",RGB(31,24,12));portrait(28,42,2);
   for(int i=0;i<6;i++)text(84,34+i*15,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
   text(76,34+sel*15,">",RGB(31,28,8));
@@ -809,7 +818,7 @@ static void cafe_menu(void){
 }
 static void fashion_menu(void){
  int sel=0;const char*it[4]={"Estilo Rosa","Estilo Azul","Estilo Dorado","Salir"};
- while(1){poll();for(int y=0;y<160;y++)rect(0,y,240,1,RGB(20+y/12,4,22-y/14));
+ while(1){poll();draw_bg(12);
   for(int i=0;i<10;i++)circ(i*24+12,18+(i%2)*10,4,((gframe>>3)+i)%3?RGB(31,16,28):RGB(31,28,10));
   box(24,34,192,104);ctext(42,"PELEA POR LA MODA",RGB(31,20,28));portrait(34,66,1);
   for(int i=0;i<4;i++)text(92,62+i*15,it[i],i==sel?RGB(31,28,8):RGB(31,31,31));
@@ -827,9 +836,8 @@ static void fashion_menu(void){
 }
 static void ending2(int ch){
  for(int t=0;t<600;t++){poll();
-  for(int y=0;y<160;y++)rect(0,y,240,1,RGB(6+y/14,8+y/12,22-y/16));
-  for(int i=0;i<50;i++)px((i*47+t/6)%240,(i*31)%80,RGB(31,31,28));
-  circ(120,52,20,RGB(14,26,30));tri(104,26,32,42,RGB(18,30,31));px(120,30,RGB(31,31,31));
+  draw_bg(ch==8?10:0);
+  for(int i=0;i<40;i++)px((i*47+t/6)%240,(i*31)%80,RGB(31,31,28));
   for(int i=0;i<4;i++)girl(52+i*38,92,i,1,t+i*6);
   {char eb[40];eb[0]=0;scat(eb,"CAPITULO ");ncat(eb,ch);scat(eb,ch==8?" FINAL COMPLETO!":" COMPLETO!");ctext(10,eb,RGB(31,28,12));}
   ctext(120,ch==8?"El cielo brilla otra vez!":"",RGB(31,28,20));ctext(132,"Cristales del Cielo",RGB(31,31,31));ctext(144,"por zakponeck",RGB(31,28,12));
@@ -1008,16 +1016,9 @@ static void explore(void){
 static void title(void){
  int sel=0,t=0;int has=SRAM[0]=='C'&&SRAM[1]=='C';if(has)load();
  while(1){poll();t++;
-  for(int y=0;y<160;y++)rect(0,y,240,1,RGB(5+y/16,6+y/14,24-y/12));
-  for(int i=0;i<60;i++)px((i*41+t/7)%240,(i*23)%90,RGB(31,31,28));
-  circ(204,30,15,RGB(30,28,22));circ(198,27,13,RGB(10,12,26));
-  /* floating island pseudo-3D parallax */
-  int bob=(t>>4)&3;
-  ellip(120,86+bob,74,14,RGB(8,20,10));tri(66,86+bob,108,40,RGB(14,10,8));tri(84,86+bob,72,30,RGB(18,13,9));
-  for(int i=0;i<7;i++){int cx=62+i*18;tri(cx,58+bob-(i%3)*6,12,26,RGB(10,24,30));px(cx+6,60+bob-(i%3)*6,RGB(31,31,31));}
-  rect(0,140,240,20,RGB(6,12,20));for(int i=0;i<8;i++)line(i*34-(t%34),140,i*34-(t%34)+16,160,RGB(10,18,28));
+  draw_bg(0);
   text2(28,12,"CRISTALES",RGB(31,28,12),2);text2(52,30,"DEL CIELO",RGB(18,28,31),2);
-  ctext(50,"v1.9.0 - 8 Capitulos - FINAL",RGB(31,31,31));
+  ctext(50,"v2.0.0 - 8 Capitulos - FINAL",RGB(31,31,31));
   for(int i=0;i<4;i++)girl(56+i*36,96,i,1,t+i*6);
   if(HIT(K_U)||HIT(K_D))sel=sel?0:1;
   if(has){char rb[48];int mins=playframes/3600,secs=(playframes/60)%60;
