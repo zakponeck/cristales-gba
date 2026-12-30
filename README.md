@@ -7,6 +7,15 @@ y guardado SRAM. Controles: cruceta caminar, A hablar/entrar, START equipo.
 Compilar: ./build.sh (clang armv4t + ld.lld). Probar: pip install unicorn pillow && python3 tools/smoke.py. Creditos: zakponeck,
 vargvikernes05@gmail.com. 100% original.
 
+## v1.9.0 - 8 capitulos (FINAL)
+- **Capitulo 4 - Lago Luna:** portal este del Desierto Sol (tras el Rey de Arena). Enemigos Pez Luna, Ninfa Lago y Tortuga Coral; jefe **Sirena Luna** (1050 HP); cofre nuevo.
+- **Capitulo 5 - Volcan Rubi:** Lagarto Lava, Murcielago Ceniza y Golem Magma; jefe **Dragon Rubi** (1350 HP).
+- **Capitulo 6 - Ruinas Niebla:** Sombra Niebla, Buho Ruina y Espectro Gris; jefe **Reina Niebla** (1700 HP).
+- **Capitulo 7 - Castillo Cielo:** Guardia Cielo, Gargola Eclipse y Mago Tormenta; jefe **Caballero Eclipse** (2150 HP).
+- **Capitulo 8 FINAL - Santuario Final:** Angel Caido, Serafin Prisma y Eco del Cristal; jefe final **Madre Cristal** (2800 HP) y final del juego.
+- Cada zona: mapa 30x20, guia waifu con pista, cofre (2 pociones G + pluma + eter + oro creciente), portal este sellado hasta vencer al jefe y regreso oeste. La pista del minimapa (SELECT) sigue el progreso hasta el final.
+- Guardado `CCG7` (jefes/cofres caps 4-8); sigue cargando `CCG6` y anteriores.
+
 ## v1.8.0
 - **Jardin Aurora (nueva zona):** puerta este de Ciudad Aurora; estanque, flores, petalos, cofre (pocion grande + pluma + 300G) y Kaede de guia.
 - **Cafe Cristal (zona chill):** entra por la puerta C del jardin. Cafe cristal (MP +15 a todas, 20G), Te aurora (afinidad +1, 15G), Pastel estrella (HP +40 a todas, 25G), charlar gratis, guardar partida, vapor animado y musica tranquila propia.

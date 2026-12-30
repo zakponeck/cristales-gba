@@ -32,7 +32,7 @@ setp(t,7,12,0); t.go(3); t.go(14,U); t.go(80)
 check(t.peek('mapid')==6,'la puerta de la posada lleva al interior')
 t.go(40,U); t.go(4); t.tap(A,8)
 t.tap(D,4); t.tap(A,10); t.tap(A,10); t.tap(B,10)
-sram=t.g.sram(); check(bytes(sram[:4])==b'CCG6','la posada guarda la partida (formato CCG6)')
+sram=t.g.sram(); check(bytes(sram[:4])==b'CCG7','la posada guarda la partida (formato CCG7)')
 # v1.8.0: jardin -> cafe -> jardin -> pasarela
 t.poke('mapid',12); setp(t,10,9,1); t.go(3); t.go(20,D); t.go(40); t.tap(A,10)
 check(t.peek('mapid')==10,'el Jardin Aurora lleva al Cafe Cristal')
@@ -70,4 +70,22 @@ for _ in range(160):
     t4.go(20,R); t4.go(20,L)
     if t4.peek('musicmode')==1: bat=True; break
 check(bat,'la hierba del Desierto Sol provoca batallas (capitulo 3)')
+
+# capitulos 4-8: portal del desierto -> Lago Luna, batallas cap 4 y cap 8 final
+t5=T(); t5.go(20); t5.tap(A,10); t5.tap(A,30); t5.go(20)
+t5.poke('boss3done',1); t5.poke('mapid',5); setp(t5,27,9,3); t5.go(3); t5.go(30,R); t5.go(40); t5.tap(A,10)
+check(t5.peek('mapid')==13,'el portal este del Desierto lleva al Lago Luna (capitulo 4)')
+setp(t5,5,2,3); t5.go(3)
+bat=False
+for _ in range(160):
+    t5.go(20,R); t5.go(20,L)
+    if t5.peek('musicmode')==1: bat=True; break
+check(bat,'la hierba del Lago Luna provoca batallas (capitulo 4)')
+t6=T(); t6.go(20); t6.tap(A,10); t6.tap(A,30); t6.go(20)
+t6.poke('mapid',17); setp(t6,5,2,3); t6.go(3)
+bat=False
+for _ in range(160):
+    t6.go(20,R); t6.go(20,L)
+    if t6.peek('musicmode')==1: bat=True; break
+check(bat,'el Santuario Final provoca batallas (capitulo 8 final)')
 print('Todo bien')
